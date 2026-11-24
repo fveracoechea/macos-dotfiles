@@ -324,17 +324,17 @@ check-opencode:
     if ! jq -e '
       [.[] | select(.type == "document") | .info][0]
       | .model == {providerID: "claude-agent", model: "opus"}
-        and .agents.build.model == {providerID: "claude-agent", model: "opus", variant: "high"}
+        and .agents.build.model == {providerID: "claude-agent", model: "opus", variant: "medium"}
         and .agents.super == {model: {providerID: "claude-agent", model: "opus", variant: "high"}}
         and .agents.worker == {model: {providerID: "claude-agent", model: "opus", variant: "high"}}
         and (.default_agent // "build") == "build"
-        and .providers["claude-agent"].models.opus.settings.effort == "high"
+        and .providers["claude-agent"].models.opus.settings.effort == "medium"
         and .providers.openai.models["gpt-6.1-sol"].variants[0].id == "high"
         and .providers.openai.settings.compaction == {type: "native"}
         and .compaction == {buffer: "25%", keep: {tokens: 25000}}
         and .formatter == true
         and .permissions == [{action: "*", resource: "*", effect: "allow"}]
-        and .websearch.provider == "exa"
+        and .websearch.provider == "claude-agent"
     ' <<<"$loaded" >/dev/null; then
       echo "error: OpenCode did not load the expected settings from opencode.json." >&2
       status=1
