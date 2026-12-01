@@ -8,6 +8,30 @@ navigate_workspace_up = "k"
 prefix = "ctrl+b"
 settings = "prefix+g"
 
+[[keys.command]]
+command = "chmarax.herdr-nvim.toggle"
+description = "Neovim sidebar"
+key = "prefix+i"
+type = "plugin_action"
+
+[[keys.command]]
+command = "chmarax.herdr-nvim.pick-file"
+description = "Find a file in Neovim"
+key = "prefix+f"
+type = "plugin_action"
+
+[[keys.command]]
+command = "chmarax.gitview.toggle"
+description = "Git view sidebar"
+key = "prefix+m"
+type = "plugin_action"
+
+[[keys.command]]
+command = "chmarax.gitview.toggle-tab"
+description = "Git view tab"
+key = "prefix+t"
+type = "plugin_action"
+
 [theme]
 auto_switch = false
 name = "catppuccin"

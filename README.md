@@ -107,6 +107,25 @@ Its permissions keep it to reading, research and supervision:
 
 `glow` renders long Markdown answers in a Herdr pane.
 
+## Herdr
+
+Stow links `.config/herdr/config.toml`.
+`just herdr-plugins`, also run by `just setup`, installs two Herdr extensions with `herdr plugin install`:
+[herdr-nvim](https://github.com/ChmaraX/herdr-nvim) and [herdr-gitview](https://github.com/ChmaraX/herdr-gitview).
+Herdr checks out each pinned commit and its build step downloads the macOS release binary.
+The pins match [fveracoechea/dotfiles](https://github.com/fveracoechea/dotfiles).
+Keep `herdr_nvim_revision` on the commit of the `herdr-nvim` Lua plugin in the Neovim lockfile.
+The recipe reinstalls an extension only when its commit differs, keeps its enabled state, and leaves a locally linked copy alone.
+
+| Shortcut | Action |
+| --- | --- |
+| `Ctrl+b`, then `i` | Toggle the Neovim sidebar |
+| `Ctrl+b`, then `f` | Pick a file to open in Neovim |
+| `Ctrl+b`, then `m` | Toggle the Git view sidebar |
+| `Ctrl+b`, then `t` | Open or jump to the Git view tab |
+
+Run `herdr server reload-config` after you change `config.toml` with a Herdr session open.
+
 ## Claude Code
 
 Homebrew installs the `claude-code` cask.
@@ -154,6 +173,7 @@ Each setup step is safe to run again.
 | `just operator` | Installs the pinned Operator release, its skills, and its Herdr plugin. |
 | `just agents` | Writes the global agent instructions from the pinned Operator release. |
 | `just neovim` | Installs the pinned shared Neovim configuration without Nix. |
+| `just herdr-plugins` | Installs the pinned herdr-nvim and herdr-gitview extensions. |
 | `just check-neovim` | Checks the real Neovim installation in an isolated home. |
 | `just claude-mcp` | Adds missing user-wide Datadog and PostHog MCP servers to Claude Code. |
 | `just spotify` | Applies the spicetify theme. Run it again after each Spotify update. |

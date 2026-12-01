@@ -15,10 +15,15 @@ operator_release := "https://jsr.io/@fveracoechea/operator/" + operator_version
 operator_agents_revision := "4377970223c5261ced50ced88125cb90efb61baa"
 
 # The gh stack extension and its agent skill come from this release.
-gh_stack_version := "v0.2.1"
+gh_stack_version := "v0.3.0"
 
 # Shared Lua configuration and plugin lockfile, updated together.
-neovim_revision := "54d70b33bde49dfe962ac1f89167cce868aa16a4"
+neovim_revision := "f14866065adcfa8983d8e0ca33a795521497264b"
+
+# Herdr extensions at the release commits fveracoechea/dotfiles pins.
+# Keep herdr-nvim on the commit of the Lua plugin in the Neovim lockfile.
+herdr_nvim_revision := "88a68c77fe82476bdfcba39d36c3fa37109f35a8"
+herdr_gitview_revision := "f69e71bbbb53237c27d8282c1d4a95d11380daf1"
 
 # List the recipes.
 default:
@@ -48,10 +53,10 @@ unstow:
 
 # npm-only tools. Pin exact versions and upgrade them on a schedule.
 bun-globals:
-    bun add -g graphql-language-service-cli@3.5.0 @stylelint/language-server@1.1.1 oxlint@1.88.0
+    bun add -g graphql-language-service-cli@4.0.1 @stylelint/language-server@1.2.0 oxlint@1.96.0
 
 # Setup that reads the stowed config. Each step is safe to run again.
-setup: hunk-gh gh-stack skills operator agents claude-mcp neovim
+setup: gh-stack skills operator agents claude-mcp neovim herdr-plugins
     # The Ghostty syntax ships inside Ghostty.app. Stow refuses absolute links.
     ln -sf /Applications/Ghostty.app/Contents/Resources/bat/syntaxes/ghostty.sublime-syntax ~/.config/bat/syntaxes/
     bat cache --build
@@ -87,19 +92,29 @@ _neovim-source:
 neovim: _neovim-source
     bash "${XDG_DATA_HOME:-$HOME/.local/share}/neovim-config/scripts/install.sh"
 
+# Herdr builds each extension from its pinned commit and downloads its release binary.
+# A reinstall keeps the enabled state. A locally linked development copy stays linked.
+herdr-plugins:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    install() {
+      local id="$1" repo="$2" revision="$3" entry
+      entry="$(herdr plugin list --plugin "$id" --json | jq -ce '.result.plugins[0] // {}')"
+      if jq -e '.source.kind == "local"' <<<"$entry" >/dev/null; then
+        printf 'Leaving Herdr plugin %s linked to %s\n' "$id" "$(jq -r .plugin_root <<<"$entry")"
+        return
+      fi
+      if [[ $(jq -r '.source.resolved_commit // ""' <<<"$entry") != "$revision" ]]; then
+        herdr plugin install "$repo" --ref "$revision" -y >/dev/null
+      fi
+    }
+    install chmarax.herdr-nvim ChmaraX/herdr-nvim "{{ herdr_nvim_revision }}"
+    install chmarax.gitview ChmaraX/herdr-gitview "{{ herdr_gitview_revision }}"
+
 # Add missing user-wide MCP servers without replacing existing entries.
 claude-mcp:
     claude mcp get datadog >/dev/null 2>&1 || claude mcp add --transport http --scope user datadog 'https://mcp.datadoghq.com/v1/mcp?toolsets=all'
     claude mcp get posthog >/dev/null 2>&1 || claude mcp add --transport http --scope user posthog https://mcp.posthog.com/mcp
-
-# Hunk's own extension for `hunk gh`, at a pinned commit.
-hunk-gh:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    dir="$HOME/.local/share/hunk-gh"
-    [[ -d $dir/.git ]] || git clone --quiet https://github.com/modem-dev/hunk-gh "$dir"
-    git -C "$dir" fetch --quiet origin
-    git -C "$dir" checkout --quiet --detach bdf6f9613f575b286d3af6edafc733249e933ddf
 
 # The gh stack extension at the pinned release.
 gh-stack:
@@ -331,7 +346,7 @@ check-opencode:
         and .providers["claude-agent"].models.opus.settings.effort == "medium"
         and .providers.openai.models["gpt-6.1-sol"].variants[0].id == "high"
         and .providers.openai.settings.compaction == {type: "native"}
-        and .compaction == {buffer: "25%", keep: {tokens: 25000}}
+        and .compaction == {buffer: "35%", keep: {tokens: 25000}}
         and .formatter == true
         and .permissions == [{action: "*", resource: "*", effect: "allow"}]
         and .websearch.provider == "claude-agent"

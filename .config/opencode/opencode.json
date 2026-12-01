@@ -12,7 +12,7 @@
     }
   },
   "compaction": {
-    "buffer": "25%",
+    "buffer": "35%",
     "keep": {
       "tokens": 25000
     }

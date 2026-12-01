@@ -73,7 +73,7 @@ brew "make"
 brew "rustup"
 brew "redis"
 brew "maven"
-brew "azure-cli"
+cask "azure-cli"
 brew "atlassian/homebrew-acli/acli"
 
 # Window management
