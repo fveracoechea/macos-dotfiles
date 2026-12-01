@@ -52,8 +52,9 @@ unstow:
     stow -D .
 
 # npm-only tools. Pin exact versions and upgrade them on a schedule.
+# browse would update itself with bun add -g, so .zshenv and its MCP entries turn that off.
 bun-globals:
-    bun add -g graphql-language-service-cli@4.0.1 @stylelint/language-server@1.2.0 oxlint@1.96.0
+    bun add -g graphql-language-service-cli@4.0.1 @stylelint/language-server@1.2.0 oxlint@1.96.0 @opencode/browse@0.1.5
 
 # Setup that reads the stowed config. Each step is safe to run again.
 setup: gh-stack skills operator agents claude-mcp neovim herdr-plugins
@@ -115,6 +116,7 @@ herdr-plugins:
 claude-mcp:
     claude mcp get datadog >/dev/null 2>&1 || claude mcp add --transport http --scope user datadog 'https://mcp.datadoghq.com/v1/mcp?toolsets=all'
     claude mcp get posthog >/dev/null 2>&1 || claude mcp add --transport http --scope user posthog https://mcp.posthog.com/mcp
+    claude mcp get browse >/dev/null 2>&1 || claude mcp add browse --scope user -e OPENCODE_BROWSER_AUTO_UPDATE=off -- browse mcp
 
 # The gh stack extension at the pinned release.
 gh-stack:
@@ -333,9 +335,16 @@ check-opencode:
     log="$home/opencode.log"
     # The empty home has no MCP OAuth tokens. On a fast network the servers answer
     # 401 before OpenCode exits, so only those warnings are expected.
+    # A command can exit while browse lists its tools, which closes the connection.
+    # The handshake below checks browse itself.
     warnings() {
       local found
-      found="$(awk '/level=(WARN|ERROR|FATAL)/ && !(/ server=(datadog|posthog|slack) / && / (status=401|error=Unauthorized|status\.status=needs_auth) /)' "$log")"
+      found="$(awk '
+        /message="shutdown started"/ { shutdown = 1 }
+        /level=(WARN|ERROR|FATAL)/ \
+          && !(/ server=(datadog|posthog|slack) / && / (status=401|error=Unauthorized|status\.status=needs_auth) /) \
+          && !(shutdown && / server=browse / && /error="Connection closed"/)
+      ' "$log")"
       [[ -n $found ]] && printf '%s\n' "$found" >&2
     }
     loaded="$(cd "$home" && "${isolated[@]}" opencode api --standalone config.get --print-logs 2>"$log")"
@@ -359,8 +368,21 @@ check-opencode:
         and .formatter == true
         and .permissions == [{action: "*", resource: "*", effect: "allow"}]
         and .websearch.provider == "claude-agent"
+        and .mcp.servers.browse == {type: "local", command: ["browse", "mcp"], environment: {OPENCODE_BROWSER_AUTO_UPDATE: "off"}}
     ' <<<"$loaded" >/dev/null; then
       echo "error: OpenCode did not load the expected settings from opencode.json." >&2
+      status=1
+    fi
+    # OpenCode starts MCP servers in the background, so run the browse handshake directly.
+    # Listing tools neither starts the relay nor needs the extension.
+    tools="$(printf '%s\n' \
+      '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"opencode","version":"2"}}}' \
+      '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
+      '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' \
+      | "${isolated[@]}" OPENCODE_BROWSER_AUTO_UPDATE=off browse mcp \
+      | jq -s '[.[] | select(.id == 2) | .result.tools[]] | length')" || tools=0
+    if [[ $tools == 0 ]]; then
+      echo "error: browse mcp listed no tools. Run just bun-globals." >&2
       status=1
     fi
     agents="$(cd "$home" && "${isolated[@]}" opencode debug agents --standalone --print-logs 2>"$log")"

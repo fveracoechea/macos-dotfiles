@@ -141,14 +141,29 @@ For TypeScript it runs `tsc --lsp --stdio`, the server built into TypeScript 7.
 
 ## MCP servers
 
-OpenCode connects globally to Slack, Datadog, and PostHog through `.config/opencode/opencode.json`, with Code Mode enabled by default.
-`just claude-mcp`, also run by `just setup`, adds missing user-wide Datadog and PostHog servers to Claude Code.
+OpenCode connects globally to Slack, Datadog, PostHog, and browse through `.config/opencode/opencode.json`, with Code Mode enabled by default.
+`just claude-mcp`, also run by `just setup`, adds missing user-wide Datadog, PostHog, and browse servers to Claude Code.
 It preserves existing entries and keeps `~/.claude.json`, which also contains machine-local state, out of Git.
 Claude Code's Slack connection comes from its enabled Slack plugin.
 
 Both clients use Datadog US1 with `toolsets=all` and the PostHog endpoint `https://mcp.posthog.com/mcp`.
 Authenticate separately in each client: `/mcps` in OpenCode, and `/mcp` in a new Claude Code session.
 OAuth credentials stay outside the repository.
+
+### browse
+
+[browse](https://github.com/anomalyco/browse) lets agents drive the signed-in Chrome through an extension.
+`just bun-globals` pins `@opencode/browse`, and its launcher runs on the Brewfile's Node.
+`opencode.json` and `just claude-mcp` add the `browse mcp` server to each client.
+The setup skips `browse install`, because it opens a picker and the Chrome Web Store and writes the agent configs itself.
+
+browse updates itself with `bun add -g` by default.
+`.zshenv` and both MCP entries set `OPENCODE_BROWSER_AUTO_UPDATE=off`, so the pin holds.
+To upgrade, change the version in `bun-globals` and run `just bun-globals`, then `browse restart`.
+
+`just check-opencode` checks the loaded entry and lists the browse tools in an empty home.
+Listing the tools does not start the relay or need the extension.
+The extension and pairing are manual steps, and the relay token and browser keys stay in `~/.local/share/browse`.
 
 ## Install
 
@@ -175,7 +190,7 @@ Each setup step is safe to run again.
 | `just neovim` | Installs the pinned shared Neovim configuration without Nix. |
 | `just herdr-plugins` | Installs the pinned herdr-nvim and herdr-gitview extensions. |
 | `just check-neovim` | Checks the real Neovim installation in an isolated home. |
-| `just claude-mcp` | Adds missing user-wide Datadog and PostHog MCP servers to Claude Code. |
+| `just claude-mcp` | Adds missing user-wide Datadog, PostHog, and browse MCP servers to Claude Code. |
 | `just spotify` | Applies the spicetify theme. Run it again after each Spotify update. |
 | `just wallpaper <file>` | Sets the desktop picture to a file in `wallpapers/`. |
 | `just check` | Runs the repo checks. CI runs this same recipe. |
@@ -199,3 +214,4 @@ A process that is still running keeps the old config.
 - Turn on the caps lock rule in Karabiner-Elements > Complex Modifications.
 - Set the pointer size to 1.5 in System Settings > Accessibility > Pointer Control. `com.apple.universalaccess` is SIP-protected, so a script cannot write it.
 - Keep secrets in `~/.config/zsh/secrets.zsh`. It is not in git.
+- Add the [browse extension](https://chromewebstore.google.com/detail/mfnicocicmmlkpjnaffgihfjhdgjkdjg) to Chrome, then run `browse pair` and enter the code in the extension's options. `browse status` shows what is missing.

@@ -20,8 +20,7 @@ jobs:
           brew install just stow shellcheck stylua luacheck jq check-jsonschema opencode herdr \
             neovim tree-sitter-cli lua-language-server oxfmt stylelint typescript \
             vscode-langservers-extracted tailwindcss-language-server prettier black isort \
-            imagemagick fd fzf ripgrep gh lazygit bun
-          export BUN_INSTALL="$HOME/.bun"
-          bun add -g graphql-language-service-cli@4.0.1 @stylelint/language-server@1.2.0 oxlint@1.96.0
+            imagemagick fd fzf ripgrep gh lazygit bun node
+          just bun-globals
           echo "$HOME/.bun/bin" >> "$GITHUB_PATH"
       - run: just check

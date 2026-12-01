@@ -7,6 +7,8 @@ tap "anomalyco/tap"
 brew "stow"
 brew "just"
 brew "bun"
+# The @opencode/browse launcher in just bun-globals runs on Node.
+brew "node"
 
 # Shell
 brew "fzf"
