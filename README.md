@@ -153,13 +153,12 @@ OAuth credentials stay outside the repository.
 ### browse
 
 [browse](https://github.com/anomalyco/browse) lets agents drive the signed-in Chrome through an extension.
-`just bun-globals` pins `@opencode/browse`, and its launcher runs on the Brewfile's Node.
+`just bun-globals` installs `@opencode/browse` when it is missing, and its launcher runs on the Brewfile's Node.
 `opencode.json` and `just claude-mcp` add the `browse mcp` server to each client.
 The setup skips `browse install`, because it opens a picker and the Chrome Web Store and writes the agent configs itself.
 
-browse updates itself with `bun add -g` by default.
-`.zshenv` and both MCP entries set `OPENCODE_BROWSER_AUTO_UPDATE=off`, so the pin holds.
-To upgrade, change the version in `bun-globals` and run `just bun-globals`, then `browse restart`.
+Unlike the other Bun globals, browse is not pinned.
+Its relay installs each stable release with `bun add -g`, so a pin would only downgrade it.
 
 `just check-opencode` checks the loaded entry and lists the browse tools in an empty home.
 Listing the tools does not start the relay or need the extension.
