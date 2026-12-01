@@ -4,6 +4,9 @@
     "build": {
       "model": "claude-agent/opus#medium"
     },
+    "plan": {
+      "disabled": true
+    },
     "super": {
       "model": "claude-agent/opus#high"
     },
@@ -22,14 +25,6 @@
   },
   "formatter": true,
   "lsp": {
-    "nixd": {
-      "command": [
-        "nixd"
-      ],
-      "extensions": [
-        ".nix"
-      ]
-    },
     "typescript": {
       "command": [
         "typescript-language-server",

@@ -331,8 +331,15 @@ check-opencode:
       status=1
     fi
     log="$home/opencode.log"
+    # The empty home has no MCP OAuth tokens. On a fast network the servers answer
+    # 401 before OpenCode exits, so only those warnings are expected.
+    warnings() {
+      local found
+      found="$(awk '/level=(WARN|ERROR|FATAL)/ && !(/ server=(datadog|posthog|slack) / && / (status=401|error=Unauthorized|status\.status=needs_auth) /)' "$log")"
+      [[ -n $found ]] && printf '%s\n' "$found" >&2
+    }
     loaded="$(cd "$home" && "${isolated[@]}" opencode api --standalone config.get --print-logs 2>"$log")"
-    if grep -E 'level=(WARN|ERROR|FATAL)' "$log" >&2; then
+    if warnings; then
       echo "error: OpenCode warned when it loaded opencode.json." >&2
       status=1
     fi
@@ -342,6 +349,8 @@ check-opencode:
         and .agents.build.model == {providerID: "claude-agent", model: "opus", variant: "medium"}
         and .agents.super == {model: {providerID: "claude-agent", model: "opus", variant: "high"}}
         and .agents.worker == {model: {providerID: "claude-agent", model: "opus", variant: "high"}}
+        and .agents.plan == {disabled: true}
+        and (.lsp | keys) == ["typescript"]
         and (.default_agent // "build") == "build"
         and .providers["claude-agent"].models.opus.settings.effort == "medium"
         and .providers.openai.models["gpt-6.1-sol"].variants[0].id == "high"
@@ -355,7 +364,7 @@ check-opencode:
       status=1
     fi
     agents="$(cd "$home" && "${isolated[@]}" opencode debug agents --standalone --print-logs 2>"$log")"
-    if grep -E 'level=(WARN|ERROR|FATAL)' "$log" >&2; then
+    if warnings; then
       echo "error: OpenCode warned when it loaded the agent modes." >&2
       status=1
     fi
@@ -363,7 +372,8 @@ check-opencode:
       def agent($id): .[] | select(.id == $id);
       def rule($action; $resource; $effect):
         any(.permissions[]; .action == $action and .resource == $resource and .effect == $effect);
-      (agent("super")
+      all(.[]; .id != "plan")
+      and (agent("super")
         | .mode == "primary"
           and .model == {providerID: "claude-agent", id: "opus", variant: "high"}
           and (.system | contains("load the `super-agent` skill"))

@@ -85,8 +85,8 @@ Copy the change into the repo, delete `~/.config/opencode/cli.json`, and run `ju
 
 OpenCode v2 keeps the `lsp` settings, but it does not start language servers or expose an LSP tool.
 The return of LSP is tracked in [anomalyco/opencode#38528](https://github.com/anomalyco/opencode/issues/38528).
-The `lsp` list keeps only `nixd` and `typescript`, the same list as [fveracoechea/dotfiles](https://github.com/fveracoechea/dotfiles).
-This Mac has no `nixd`, so that entry stays inactive.
+The `lsp` list keeps only `typescript`.
+[fveracoechea/dotfiles](https://github.com/fveracoechea/dotfiles) also lists `nixd`, which this Mac does not install.
 For diagnostics, agents run the project lint and typecheck commands.
 
 ### SuperAgent
