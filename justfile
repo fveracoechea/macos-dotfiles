@@ -336,17 +336,20 @@ check-opencode:
     log="$home/opencode.log"
     # The empty home has no MCP OAuth tokens. On a fast network the servers answer
     # 401 before OpenCode exits, so only those warnings are expected.
-    # A command can exit while browse lists its tools, which closes the connection.
-    # The handshake below checks browse itself.
+    # A command can exit while browse lists its tools. Its shutdown closes the
+    # connection or ends the process. The handshake below checks browse itself.
     warnings() {
       local found
       found="$(awk '
         /message="shutdown started"/ { shutdown = 1 }
         /level=(WARN|ERROR|FATAL)/ \
           && !(/ server=(datadog|posthog|slack) / && / (status=401|error=Unauthorized|status\.status=needs_auth) /) \
-          && !(shutdown && / server=browse / && /error="Connection closed"/)
+          && !(shutdown && / server=browse / && /error="(Connection closed|MCP server process exited)"/)
       ' "$log")"
-      [[ -n $found ]] && printf '%s\n' "$found" >&2
+      [[ -n $found ]] || return 1
+      printf '%s\n' "$found" >&2
+      # Shows whether a warning came before or after the command began to exit.
+      grep -m1 'message="shutdown started"' "$log" >&2 || true
     }
     loaded="$(cd "$home" && "${isolated[@]}" opencode api --standalone config.get --print-logs 2>"$log")"
     if warnings; then
