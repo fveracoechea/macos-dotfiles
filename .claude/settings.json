@@ -7,11 +7,11 @@
   "disableRemoteControl": true,
   "disableWorkflows": true,
   "editorMode": "vim",
-  "effortLevel": "high",
+  "effortLevel": "medium",
   "model": "claude-opus-5-5",
   "modelSettings": {
     "claude-opus-5-5": {
-      "effortLevel": "high"
+      "effortLevel": "medium"
     }
   },
   "permissions": {
