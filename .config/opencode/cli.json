@@ -15,8 +15,8 @@
     "markdown": "rendered"
   },
   "theme": {
-    "mode": "system",
-    "name": "system"
+    "mode": "dark",
+    "name": "catppuccin-mocha-mauve"
   },
   "tabs": {
     "mode": "auto",

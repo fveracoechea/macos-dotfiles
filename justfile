@@ -333,6 +333,12 @@ check-opencode:
       echo "error: cli.json must register ./herdr-opencode once." >&2
       status=1
     fi
+    # An unknown theme name falls back to the default theme with no warning.
+    theme="$home/.config/opencode/themes/$(jq -r .theme.name "$cli").json"
+    if ! jq -e '.theme.background == {dark: "none", light: "none"}' "$theme" >/dev/null; then
+      echo "error: cli.json must select a stowed theme with a transparent background." >&2
+      status=1
+    fi
     log="$home/opencode.log"
     # The empty home has no MCP OAuth tokens. On a fast network the servers answer
     # 401 before OpenCode exits, so only those warnings are expected.

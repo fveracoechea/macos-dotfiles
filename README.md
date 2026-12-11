@@ -80,6 +80,12 @@ Run `just opencode-agents` to update only the modes.
 Herdr also writes its v1 plugin files, because `herdr integration status` reads them.
 OpenCode v2 does not load `tui.jsonc`, and the v1 server plugin does nothing in v2.
 
+The TUI uses `themes/catppuccin-mocha-mauve.json` from [catppuccin/opencode](https://github.com/catppuccin/opencode) at commit `d5f4096`.
+The only local change sets `background` to `none`, so the Ghostty background shows through.
+To update it, download the new file from `themes/mocha` and set `background` to `none` again.
+`cli.json` locks the theme to dark mode, because Mocha has no light variant.
+OpenCode falls back to its default theme for an unknown name, so `just check-opencode` checks that the selected theme is stowed and transparent.
+
 When you change a setting in the OpenCode TUI, OpenCode replaces the `cli.json` link with a file.
 Copy the change into the repo, delete `~/.config/opencode/cli.json`, and run `just restow`.
 
