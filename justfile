@@ -335,7 +335,7 @@ check-opencode:
     fi
     # An unknown theme name falls back to the default theme with no warning.
     theme="$home/.config/opencode/themes/$(jq -r .theme.name "$cli").json"
-    if ! jq -e '.theme.background == {dark: "none", light: "none"}' "$theme" >/dev/null; then
+    if ! jq -e '.base.background.base == "transparent"' "$theme" >/dev/null; then
       echo "error: cli.json must select a stowed theme with a transparent background." >&2
       status=1
     fi

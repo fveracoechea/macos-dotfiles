@@ -81,14 +81,25 @@ Run `just opencode-agents` to update only the modes.
 Herdr also writes its v1 plugin files, because `herdr integration status` reads them.
 OpenCode v2 does not load `tui.jsonc`, and the v1 server plugin does nothing in v2.
 
-The TUI uses `themes/catppuccin-mocha-mauve.json` from [catppuccin/opencode](https://github.com/catppuccin/opencode) at commit `d5f4096`.
-The only local change sets `background` to `none`, so the Ghostty background shows through.
-To update it, download the new file from `themes/mocha` and set `background` to `none` again.
-`cli.json` locks the theme to dark mode, because Mocha has no light variant.
+The TUI uses `themes/custom-catppuccin.json`, a native V2 theme built from the [Catppuccin Mocha palette](https://github.com/catppuccin/palette).
+`background.base` is `transparent`, so the Ghostty background shows through.
+The gray scale is Mocha's own ramp, from Text at step 100 to Base at step 900.
+Each other hue keeps its Mocha color at step 400.
+Steps 100 to 300 blend it over Text at 20, 40, and 60 percent, and steps 500 to 900 blend it over Base at 70, 30, 20, 12, and 6 percent.
+Tokens follow the [Catppuccin style guide](https://github.com/catppuccin/catppuccin/blob/main/docs/style-guide.md).
+Mauve marks selection through the `interactive` alias, and pink marks attention through the `accent` alias.
+A custom `pane` hue holds the darker half of the Mocha ramp, from Overlay 2 to Crust.
+Panels use Crust, and the composer and notifications use Mantle, because OpenCode paints the composer one step lighter than `background.raised.base`.
+Dialogs stay on Surface 0.
+`cli.json` locks the theme to dark mode, because the file defines only Mocha.
 OpenCode falls back to its default theme for an unknown name, so `just check-opencode` checks that the selected theme is stowed and transparent.
 
+OpenCode reads theme files when it starts.
+Quit OpenCode before you add or rename a theme, because a running TUI writes its fallback theme into `cli.json`.
+
 When you change a setting in the OpenCode TUI, OpenCode replaces the `cli.json` link with a file.
-Copy the change into the repo, delete `~/.config/opencode/cli.json`, and run `just restow`.
+Copy the change into the repo, quit OpenCode, delete `~/.config/opencode/cli.json`, and run `just restow`.
+A running TUI writes the file again as soon as you delete it.
 
 OpenCode v2 keeps the `lsp` settings, but it does not start language servers or expose an LSP tool.
 The return of LSP is tracked in [anomalyco/opencode#38528](https://github.com/anomalyco/opencode/issues/38528).
