@@ -36,11 +36,51 @@ brew:
     brew bundle --file=Brewfile
 
 # Upgrade every Brewfile package. Casks that update themselves are skipped.
-# Then reinstall the skills, so the herdr skill matches the new herdr.
-upgrade: && skills
+# Then restart an outdated AeroSpace, and reinstall the skills, so the herdr skill matches the new herdr.
+upgrade: && aerospace-restart skills
     brew update
     brew bundle --file=Brewfile
     brew cleanup
+
+# A cask upgrade replaces AeroSpace.app under the running server.
+# The old server keeps running and stops tiling windows from apps that start later.
+aerospace-restart:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    pgrep -xq AeroSpace || exit 0
+    versions() {
+      local output client server
+      # A mismatch prints a warning, so the exit status says nothing about the versions.
+      output="$(aerospace --version 2>&1 || true)"
+      client="$(sed -nE 's/^aerospace CLI client version: ([^ ]+).*/\1/p' <<<"$output")"
+      server="$(sed -nE 's/^AeroSpace\.app server version: ([^ ]+).*/\1/p' <<<"$output")"
+      if [[ -z $client || -z $server ]]; then
+        printf 'error: cannot read the AeroSpace versions:\n%s\n' "$output" >&2
+        return 1
+      fi
+      printf '%s %s\n' "$client" "$server"
+    }
+    # An assignment fails with versions. A here-string into read would hide the failure.
+    current="$(versions)"
+    read -r client server <<<"$current"
+    [[ $client != "$server" ]] || exit 0
+    printf 'Restarting the AeroSpace %s server for the %s app\n' "$server" "$client"
+    osascript -e 'quit app "AeroSpace"'
+    for _ in {1..10}; do pgrep -xq AeroSpace || break; sleep 1; done
+    if pgrep -xq AeroSpace; then
+      echo "error: AeroSpace did not quit. Quit it by hand, then run just aerospace-restart." >&2
+      exit 1
+    fi
+    open -a AeroSpace
+    # The server answers only after it starts.
+    for _ in {1..10}; do
+      sleep 1
+      current="$(versions 2>/dev/null)" || continue
+      read -r client server <<<"$current"
+      [[ $client != "$server" ]] || exit 0
+    done
+    echo "error: the AeroSpace server did not start at version $client." >&2
+    exit 1
 
 stow:
     stow .

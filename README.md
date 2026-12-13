@@ -198,7 +198,8 @@ Each setup step is safe to run again.
 
 | Recipe | What it does |
 | --- | --- |
-| `just upgrade` | Upgrades the Brewfile packages, then installs the latest hunk, herdr, and gh-stack skills. |
+| `just upgrade` | Upgrades the Brewfile packages, restarts an outdated AeroSpace, then installs the latest hunk, herdr, and gh-stack skills. |
+| `just aerospace-restart` | Restarts AeroSpace when its server is older than its CLI. |
 | `just restow` | Links new files and removes stale links. |
 | `just unstow` | Removes every link. |
 | `just bun-globals` | Installs the npm-only tools at pinned versions. |
@@ -222,6 +223,9 @@ just upgrade
 just restow
 just setup
 ```
+
+A cask upgrade replaces AeroSpace.app, but the old server keeps running.
+That server stops tiling windows from apps that start later, so `just upgrade` restarts AeroSpace when `aerospace --version` shows different client and server versions.
 
 After an OpenCode upgrade, quit every OpenCode process and start OpenCode in a new terminal.
 A process that is still running keeps the old config.
