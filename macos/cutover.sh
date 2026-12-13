@@ -198,14 +198,14 @@ backup() {
 
 # For files of the user, the move into the backup directory is the delete.
 move_to_backup() {
-	if ((!DRY_RUN)); then mkdir -p "$(dirname "$BACKUP$1")"; fi
+	if ((! DRY_RUN)); then mkdir -p "$(dirname "$BACKUP$1")"; fi
 	run mv "$1" "$BACKUP$1"
 }
 
 # Writes text to a file in the work directory, to copy into place with sudo.
 work_file() { # name text
 	local file="$WORK/$1"
-	if ((!DRY_RUN)); then printf '%s\n' "$2" >"$file"; fi
+	if ((! DRY_RUN)); then printf '%s\n' "$2" >"$file"; fi
 	printf '%s' "$file"
 }
 
@@ -220,7 +220,7 @@ agent_pids() {
 nix_open_files() { # code|all
 	[[ $(mount) == *" on /nix ("* ]] || return 0
 	local cmd=(lsof -nP -F pcfn /nix)
-	if [[ $1 == all ]] && ((!DRY_RUN)); then cmd=(sudo -A "${cmd[@]}"); fi
+	if [[ $1 == all ]] && ((! DRY_RUN)); then cmd=(sudo -A "${cmd[@]}"); fi
 	{ "${cmd[@]}" 2>/dev/null || true; } | awk -v mode="$1" '
 		/^p/ { pid = substr($0, 2) }
 		/^c/ { command = substr($0, 2) }
@@ -396,7 +396,7 @@ step_5() {
 		return 0
 	fi
 	printf '%s links under ~ point into /nix/store.\n' "$(wc -l <<<"$links" | tr -d ' ')"
-	if ((!DRY_RUN)); then
+	if ((! DRY_RUN)); then
 		mkdir -p "$BACKUP"
 		while IFS= read -r link; do
 			printf '%s -> %s\n' "$link" "$(readlink "$link")"
@@ -514,7 +514,7 @@ step_8() {
 	link="/Applications/Nix Apps"
 	if [[ -e $link ]]; then
 		printf 'backup: the file list of %s\n' "$link"
-		if ((!DRY_RUN)); then
+		if ((! DRY_RUN)); then
 			mkdir -p "$BACKUP"
 			ls -laR "$link" >"$BACKUP/nix-apps-files.txt"
 		fi
@@ -589,10 +589,10 @@ step_9() {
 	users="$(dscl . -list /Users | grep -E '^_nixbld[0-9]+$' || true)"
 	if [[ -n $users ]]; then
 		# shellcheck disable=SC2086 # One user name per word.
-		if ((!DRY_RUN)); then mkdir -p "$BACKUP/dscl"; fi
+		if ((! DRY_RUN)); then mkdir -p "$BACKUP/dscl"; fi
 		for user in $users; do
 			printf 'backup: the record of %s\n' "$user"
-			if ((!DRY_RUN)); then dscl . -read "/Users/$user" >"$BACKUP/dscl/$user.txt"; fi
+			if ((! DRY_RUN)); then dscl . -read "/Users/$user" >"$BACKUP/dscl/$user.txt"; fi
 			run sudo -A dscl . -delete "/Users/$user"
 		done
 	else
@@ -600,7 +600,7 @@ step_9() {
 	fi
 	if dscl . -read /Groups/nixbld >/dev/null 2>&1; then
 		printf 'backup: the record of the nixbld group\n'
-		if ((!DRY_RUN)); then
+		if ((! DRY_RUN)); then
 			mkdir -p "$BACKUP/dscl"
 			dscl . -read /Groups/nixbld >"$BACKUP/dscl/nixbld.txt"
 		fi
@@ -672,7 +672,11 @@ step_10() {
 		"$HOME/.bash_profile" "$HOME/.bashrc" "$HOME/.profile" \
 		"$HOME/.config/zsh/.zshenv" "$HOME/.config/zsh/.zprofile" "$HOME/.config/zsh/.zshrc" "$HOME/.config/zsh/.zlogin"; do
 		[[ -f $file ]] || continue
+		# ShellCheck 0.12.0 wrongly calls the string lines an array here.
+		# Removing almost any unrelated line in this function clears the warnings.
+		# shellcheck disable=SC2178
 		lines="$(grep -i volta "$file" || true)"
+		# shellcheck disable=SC2128
 		if [[ -z $lines ]]; then continue; fi
 		if [[ -L $file ]]; then
 			printf 'warning: %s links to %s and has Volta lines. Remove them in the repo:\n%s\n' \
