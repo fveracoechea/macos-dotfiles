@@ -344,14 +344,21 @@ check-opencode:
     # 401 before OpenCode exits, so only those warnings are expected.
     # A command can exit while browse lists its tools. Its shutdown closes the
     # connection or ends the process. The handshake below checks browse itself.
+    # Since v2.5, the shutdown also interrupts remote MCP connects that are still pending.
+    # The server and the CLI write the log out of order, so the first pass reads
+    # the time the command began to exit, and the second compares timestamps.
     warnings() {
       local found
       found="$(awk '
-        /message="shutdown started"/ { shutdown = 1 }
+        NR == FNR {
+          if (!shutdown && /message="shutdown started"/) shutdown = $1
+          next
+        }
         /level=(WARN|ERROR|FATAL)/ \
           && !(/ server=(datadog|posthog|slack) / && / (status=401|error=Unauthorized|status\.status=needs_auth) /) \
-          && !(shutdown && / server=browse / && /error="(Connection closed|MCP server process exited)"/)
-      ' "$log")"
+          && !(shutdown && $1 >= shutdown && / server=browse / && /error="(Connection closed|MCP server process exited)"/) \
+          && !(shutdown && $1 >= shutdown && /message="mcp connect failed"/ && /status\.error="Error: All fibers interrupted without error"/)
+      ' "$log" "$log")"
       [[ -n $found ]] || return 1
       printf '%s\n' "$found" >&2
       # Shows whether a warning came before or after the command began to exit.

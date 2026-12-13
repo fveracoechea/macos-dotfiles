@@ -62,7 +62,8 @@ To take a new Operator release, change `operator_version`, run `just check-agent
 
 ## OpenCode
 
-Homebrew installs OpenCode v2.
+Homebrew installs OpenCode v2, and the `opencode-desktop` cask installs the desktop app.
+The desktop app updates itself, so `just upgrade` skips it.
 `opencode.json` holds the server settings in the native v2 shape, and `cli.json` holds the terminal client settings.
 `just check-opencode` validates both files against the schemas at their `$schema` URLs.
 It then loads the stowed config with the installed OpenCode and Herdr in an empty home.

@@ -57,10 +57,12 @@ brew "prettier"
 brew "black"
 brew "isort"
 brew "imagemagick"
+brew "lutgen"
 
 # Coding agents
 brew "herdr"
 brew "opencode"
+cask "opencode-desktop"
 brew "agent-browser"
 cask "claude-code"
 
