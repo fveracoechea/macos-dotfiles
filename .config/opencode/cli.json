@@ -15,8 +15,8 @@
     "markdown": "rendered"
   },
   "theme": {
-    "mode": "dark",
-    "name": "custom-catppuccin"
+    "mode": "system",
+    "name": "catppuccin-system"
   },
   "tabs": {
     "mode": "auto",

@@ -81,18 +81,16 @@ Run `just opencode-agents` to update only the modes.
 Herdr also writes its v1 plugin files, because `herdr integration status` reads them.
 OpenCode v2 does not load `tui.jsonc`, and the v1 server plugin does nothing in v2.
 
-The TUI uses `themes/custom-catppuccin.json`, a native V2 theme built from the [Catppuccin Mocha palette](https://github.com/catppuccin/palette).
-`background.base` is `transparent`, so the Ghostty background shows through.
-The gray scale is Mocha's own ramp, from Text at step 100 to Base at step 900.
-Each other hue keeps its Mocha color at step 400.
-Steps 100 to 300 blend it over Text at 20, 40, and 60 percent, and steps 500 to 900 blend it over Base at 70, 30, 20, 12, and 6 percent.
-Tokens follow the [Catppuccin style guide](https://github.com/catppuccin/catppuccin/blob/main/docs/style-guide.md).
-Mauve marks selection through the `interactive` alias, and pink marks attention through the `accent` alias.
-A custom `pane` hue holds the darker half of the Mocha ramp, from Overlay 2 to Crust.
-Panels use Crust, and the composer and notifications use Mantle, because OpenCode paints the composer one step lighter than `background.raised.base`.
-Dialogs stay on Surface 0.
-`cli.json` locks the theme to dark mode, because the file defines only Mocha.
-OpenCode falls back to its default theme for an unknown name, so `just check-opencode` checks that the selected theme is stowed and transparent.
+The TUI uses `themes/catppuccin-system.json`, OpenCode's built-in Catppuccin theme with two changes.
+`background.base` is `transparent` in the base and dark layers, so the Ghostty background shows through.
+Upstream uses Pink for purple step 400, so the theme uses Mauve there: Latte Mauve in light mode and Mocha Mauve in dark mode.
+`cli.json` sets the mode to `system`, so OpenCode follows the macOS appearance.
+[fveracoechea/dotfiles](https://github.com/fveracoechea/dotfiles) builds the same theme with Nix.
+
+`just opencode-theme` writes the theme from `themes.json` at the tag of the installed OpenCode.
+`just upgrade` runs it after Homebrew, so commit the theme when an upgrade changes it.
+`just check-opencode` fails when the committed theme differs from the installed release.
+OpenCode falls back to its default theme for an unknown name, so the check also confirms that the selected theme is stowed and transparent.
 
 OpenCode reads theme files when it starts.
 Quit OpenCode before you add or rename a theme, because a running TUI writes its fallback theme into `cli.json`.
@@ -198,13 +196,14 @@ Each setup step is safe to run again.
 
 | Recipe | What it does |
 | --- | --- |
-| `just upgrade` | Upgrades the Brewfile packages, restarts an outdated AeroSpace, then installs the latest hunk, herdr, and gh-stack skills. |
+| `just upgrade` | Upgrades the Brewfile packages, restarts an outdated AeroSpace, then installs the latest hunk, herdr, and gh-stack skills, and regenerates the OpenCode theme. |
 | `just aerospace-restart` | Restarts AeroSpace when its server is older than its CLI. |
 | `just restow` | Links new files and removes stale links. |
 | `just unstow` | Removes every link. |
 | `just bun-globals` | Installs the npm-only tools at pinned versions. |
 | `just operator` | Installs the pinned Operator release, its skills, and its Herdr plugin. |
 | `just agents` | Writes the global agent instructions from the pinned Operator release. |
+| `just opencode-theme` | Writes the OpenCode Catppuccin theme from the installed release. |
 | `just neovim` | Installs the pinned shared Neovim configuration without Nix. |
 | `just herdr-plugins` | Installs the pinned herdr-nvim and herdr-gitview extensions. |
 | `just check-neovim` | Checks the real Neovim installation in an isolated home. |

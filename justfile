@@ -37,7 +37,8 @@ brew:
 
 # Upgrade every Brewfile package. Casks that update themselves are skipped.
 # Then restart an outdated AeroSpace, and reinstall the skills, so the herdr skill matches the new herdr.
-upgrade: && aerospace-restart skills
+# Regenerate the OpenCode theme from the new release. Commit the theme if it changes.
+upgrade: && aerospace-restart skills opencode-theme
     brew update
     brew bundle --file=Brewfile
     brew cleanup
@@ -230,6 +231,32 @@ opencode-agents:
       mv -f "$tmp" "$file"
     done
 
+# OpenCode's built-in Catppuccin theme from the installed release, with a
+# transparent background so the terminal shows through. Catppuccin Pink is purple
+# step 400 upstream, so Mauve replaces it in each flavor.
+opencode-theme file=(justfile_directory() / ".config/opencode/themes/catppuccin-system.json"):
+    #!/usr/bin/env bash
+    set -euo pipefail
+    version="$(opencode --version)"
+    tag="${version#opencode }"
+    if [[ ! $tag =~ ^v2\.[0-9]+\.[0-9]+$ ]]; then
+      echo "error: cannot read the OpenCode version from '$version'." >&2
+      exit 1
+    fi
+    themes="$(curl -fsSL "https://raw.githubusercontent.com/anomalyco/opencode/$tag/packages/cli-rs/crates/ui/src/theme/generated/themes.json")"
+    mkdir -p "$(dirname "{{ file }}")"
+    tmp="$(mktemp "{{ file }}.XXXXXX")"
+    trap 'rm -f "$tmp"' EXIT
+    jq -e '
+      .themes[] | select(.name == "catppuccin") | .document
+      | .base.background.base = "transparent"
+      | .dark.background.base = "transparent"
+      | .light.hue.purple["400"] = "#8839ef"
+      | .dark.hue.purple["400"] = "#cba6f7"
+    ' <<<"$themes" >"$tmp"
+    chmod 644 "$tmp"
+    mv -f "$tmp" "{{ file }}"
+
 # Theme Spotify. Run it again after each Spotify update.
 spotify:
     spicetify config current_theme catppuccin color_scheme mocha inject_css 1 inject_theme_js 1 replace_colors 1 overwrite_assets 1
@@ -377,6 +404,13 @@ check-opencode:
     theme="$home/.config/opencode/themes/$(jq -r .theme.name "$cli").json"
     if ! jq -e '.base.background.base == "transparent"' "$theme" >/dev/null; then
       echo "error: cli.json must select a stowed theme with a transparent background." >&2
+      status=1
+    fi
+    # The stowed theme must match the installed release, or the colors drift after an upgrade.
+    generated="$home/catppuccin-system.json"
+    just opencode-theme "$generated"
+    if ! diff -u .config/opencode/themes/catppuccin-system.json "$generated" >&2; then
+      echo "error: the OpenCode theme does not match $version. Run just opencode-theme and commit it." >&2
       status=1
     fi
     log="$home/opencode.log"
