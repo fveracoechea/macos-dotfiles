@@ -37,28 +37,45 @@ The new installer fails safely if old links remain; it does not replace them aut
 
 ## Operator
 
-[fveracoechea/operator](https://github.com/fveracoechea/operator) owns the global agent instructions, the opinions, and the Operator CLI.
+[fveracoechea/operator](https://github.com/fveracoechea/operator) owns the global agent instructions, the skills, the Operator CLI, its Claude Code Hooks, and its OpenCode plugin.
 Edit the global instructions and skills in Operator, not here.
 The root `AGENTS.md` contains repository-specific quality checks and requires changes to be committed and pushed to `main`.
 `operator_version` at the top of the `justfile` pins one Operator release for all of them.
 
-- `just operator` installs the release from JSR and writes the `operator` command to `~/.bun/bin`.
-  It installs the Operator skills, `my-opinions` included, for OpenCode in `~/.config/opencode/skills` and for Claude Code in `~/.claude/skills`.
-  It also installs Matt Pocock's skills, which `operator ready` requires, and Anthropic's `frontend-design` skill in `~/.agents/skills`.
-  Then it links the Operator Herdr plugin and sets OpenCode as the SuperAgent host.
-- Every Operator command needs a registered project, so `just operator` registers this checkout.
-- `just agents` writes `agents/AGENTS.md` from the commit of the pinned release to `~/.config/opencode/AGENTS.md` and `~/.claude/CLAUDE.md`.
-  It also installs Operator's shared `super` and `worker` Markdown modes in `~/.config/opencode/agents/`.
-  `operator_agents_revision` pins the modes separately, so a prompt update does not upgrade the CLI or device state.
+- `just operator` installs the release from JSR and writes the `operator` command to `~/.bun/bin`, because the JSR package has no `bin`.
+  It links each skill in the release, `my-opinions` and Matt Pocock's skills included, into `~/.claude/skills` and `~/.config/opencode/skills`.
+  A link follows the installed package, so an upgrade moves the CLI and every skill together, and the recipe removes the link of a skill that a release drops.
+  It refuses a copy of the same name in those folders or in `~/.agents/skills`, because the copy would shadow the release.
+  Then it writes the OpenCode plugin and links the Operator Herdr plugin.
+- `just opencode-plugin` writes `~/.config/opencode/plugins/operator.ts`, one line that loads `src/opencode-server.ts` from the installed package.
+  The path is machine-specific, so the file stays out of Stow.
+- `just agents` writes `agents/AGENTS.md` from the pinned release tag to `~/.config/opencode/AGENTS.md` and `~/.claude/CLAUDE.md`.
+  Operator tags never move, so the tag pins the instructions.
 - `just check-agents` allows the root `AGENTS.md` but rejects other tracked agent-instruction files or copies of Operator's opinions.
   It also fails if the pinned global instructions load a skill that no recipe installs.
+
+The Herdr plugin prepares each new worktree: it copies the env files git ignores and runs `bun install --frozen-lockfile`.
+Its manifest runs the `operator` on Herdr's `PATH`, so an upgrade needs no new link.
 
 `.config/.bunfig.toml` maps the `@jsr` scope to the JSR registry.
 Bun reads this file, not `~/.bunfig.toml`, because `.zshenv` sets `XDG_CONFIG_HOME`.
 `.zshenv` also sets `BUN_INSTALL` to `~/.bun`. Without it, Bun puts global packages under `XDG_CACHE_HOME`, which is not on `PATH`.
 
-After `gh auth login`, run `operator ready --json` to check the install.
-To take a new Operator release, change `operator_version`, run `just check-agents`, and run `just operator agents`.
+To take a new Operator release, read its changelog and upgrade guides, change `operator_version`, run `just check-agents`, and run `just operator agents`.
+Then quit and restart OpenCode, because it loads the plugin when it starts.
+
+### Upgrading from Operator 3.x
+
+Operator 4 replaced the SuperAgent and WorkerAgent CLI, and Operator 6 removed the `adr`, `setup-ts-deep-modules`, `pr-review`, and `chief-of-staff` skills.
+Neither release migrates or removes the old device setup, so on a Mac that ran 3.x:
+
+1. Finish or drop the work the old release ran, with its worktrees and branches.
+2. Move away the old skill copies in `~/.claude/skills`, `~/.config/opencode/skills`, and `~/.agents/skills`, then run `just operator agents skills`.
+   `just operator` names each copy that still shadows the release.
+3. Run `operator herdr link --replace` once, then `herdr plugin unlink operator.wake`.
+4. Delete `~/.config/operator/`, `~/.local/state/operator/`, and `~/.config/opencode/agents/{super,worker}.md`.
+
+The guides are [Upgrading to Operator 4.0.0](https://github.com/fveracoechea/operator/blob/main/docs/upgrading-to-4.md) and [Upgrading to Operator 6](https://github.com/fveracoechea/operator/blob/main/docs/upgrading-to-6.md).
 
 ## OpenCode
 
@@ -68,14 +85,14 @@ The desktop app updates itself, so `just upgrade` skips it.
 `just check-opencode` validates both files against the schemas at their `$schema` URLs.
 It then loads the stowed config with the installed OpenCode and Herdr in an empty home.
 The check fails if OpenCode logs a warning, drops an expected setting, or if Herdr changes `cli.json`.
-It also installs the pinned modes twice and checks their loaded prompts, model overrides, and permissions.
+It also writes the Operator plugin twice and checks that OpenCode loads one agent for each agent file in the installed release.
 
-Select `super` to supervise Operator work, or `worker` with an absolute Operator brief in the initial prompt.
-Both are primary agents because Operator dispatches workers into separate panes.
-Each mode loads its matching installed skill before other tool calls.
-`opencode.json` keeps only their machine-specific model overrides.
-Edit the shared prompts and permissions in Operator's `agents/opencode/`, then advance `operator_agents_revision` here.
-Run `just opencode-agents` to update only the modes.
+The Operator plugin applies the same Policies as the Claude Code Hooks, such as `bun-only`, `no-co-authored-by`, and `adr-gate`.
+It also adds Operator's review agents, such as `comment-sicko` and `correctness-reviewer`, and one tool per Workflow, such as `operator_code_review`.
+The agents use OpenCode's default model and provider.
+
+The plugin does not format, so `opencode.json` sets the `formatter` entry from Operator's [OpenCode setup](https://github.com/fveracoechea/operator/blob/main/docs/opencode-setup.md).
+An object keeps every built-in formatter on and overrides `oxfmt` to run under Bun, because Node cannot load a TypeScript oxfmt config from `node_modules`.
 
 `cli.json` registers `./herdr-opencode`, so `herdr integration install opencode` only writes its own plugin files.
 Herdr also writes its v1 plugin files, because `herdr integration status` reads them.
@@ -105,22 +122,6 @@ The `lsp` list keeps only `typescript`.
 [fveracoechea/dotfiles](https://github.com/fveracoechea/dotfiles) also lists `nixd`, which this Mac does not install.
 For diagnostics, agents run the project lint and typecheck commands.
 
-### SuperAgent
-
-`opencode.json` defines a `super` primary agent for the Operator SuperAgent role.
-Pick it in the TUI. `build` stays the default agent.
-Its `system` prompt tells it to load the `super-agent` skill first.
-V2 has no other per-agent instruction field, and this one replaces OpenCode's short base prompt for that agent only.
-
-Its permissions keep it to reading, research and supervision:
-
-- `edit` covers `write` and `patch` and is denied, except under `/tmp/operator-plans/`, where it writes the files that Operator commands take with `--file`.
-- `question` is denied, so it asks the person in plain text instead of blocking its turn.
-- `subagent` allows only `explore`. `general` edits files.
-- The shell stays allowed for Operator, Herdr and `gh`, but denies `sleep`, `bun test`, `bun run`, `bun dev`, `bun install`, `npm install`, `npm run`, `pkill`, `gh run rerun`, and `git commit` and `git push` with or without `git -C <path>`.
-- Slack tools that change canvases, lists, reactions, uploads, conversations or scheduled messages are denied. `slack_send_message` and `slack_send_message_draft` stay allowed for PR shares.
-- PostHog has one `exec` tool for reads and writes, so it stays allowed for research. The Datadog server already refuses writes for this org.
-
 `glow` renders long Markdown answers in a Herdr pane.
 
 ## Herdr
@@ -149,6 +150,10 @@ Stow links `settings.json`, `statusline.sh`, and the `lsp` plugin into `~/.claud
 `settings.json` is a link to the repo file, so a setting that Claude Code writes shows in `git diff`.
 `settings.json` already has the herdr `SessionStart` hook, so `herdr integration install claude` only writes its hook script.
 The hook command holds the absolute path of `~/.claude/hooks`, so change it if your home directory is different.
+
+`settings.json` also wires every Operator Hook, the fragments that `operator claude-hooks list` prints, through the `operator` on `PATH`.
+They apply the same Policies as the OpenCode plugin, and `format-on-save` runs the project's own formatter.
+After an Operator upgrade, compare `operator claude-hooks list` with `settings.json`, because the release notes can change an event or a matcher.
 The `cc` alias starts Claude Code with `--dangerously-skip-permissions`.
 
 Claude Code loads `~/.claude/skills/lsp` as a plugin, and `.lsp.json` lists its language servers.
@@ -196,12 +201,13 @@ Each setup step is safe to run again.
 
 | Recipe | What it does |
 | --- | --- |
-| `just upgrade` | Upgrades the Brewfile packages, restarts an outdated AeroSpace, then installs the latest hunk, herdr, and gh-stack skills, and regenerates the OpenCode theme. |
+| `just upgrade` | Upgrades the Brewfile packages, restarts an outdated AeroSpace, then installs the latest hunk, herdr, gh-stack, and frontend-design skills, and regenerates the OpenCode theme. |
 | `just aerospace-restart` | Restarts AeroSpace when its server is older than its CLI. |
 | `just restow` | Links new files and removes stale links. |
 | `just unstow` | Removes every link. |
 | `just bun-globals` | Installs the npm-only tools at pinned versions. |
-| `just operator` | Installs the pinned Operator release, its skills, and its Herdr plugin. |
+| `just operator` | Installs the pinned Operator release, links its skills, and installs its OpenCode and Herdr plugins. |
+| `just opencode-plugin` | Writes the OpenCode plugin file that loads the installed Operator. |
 | `just agents` | Writes the global agent instructions from the pinned Operator release. |
 | `just opencode-theme` | Writes the OpenCode Catppuccin theme from the installed release. |
 | `just neovim` | Installs the pinned shared Neovim configuration without Nix. |

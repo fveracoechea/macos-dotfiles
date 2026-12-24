@@ -6,13 +6,11 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 export XDG_CONFIG_HOME := env("XDG_CONFIG_HOME", home_directory() / ".config")
 export BUN_INSTALL := env("BUN_INSTALL", home_directory() / ".bun")
 
-# Operator ships the CLI, the skills, and the global agent instructions.
-# Upgrade this pin on a schedule.
-operator_version := "3.1.4"
+# Operator ships the CLI, the skills, the OpenCode plugin, and the global agent instructions.
+# Upgrade this pin on a schedule. Operator tags never move, so the tag pins the instructions too.
+operator_version := "6.0.1"
 operator_release := "https://jsr.io/@fveracoechea/operator/" + operator_version
-
-# OpenCode modes can advance without upgrading the Operator CLI or device state.
-operator_agents_revision := "4377970223c5261ced50ced88125cb90efb61baa"
+operator_source := "https://raw.githubusercontent.com/fveracoechea/operator/v" + operator_version
 
 # The gh stack extension and its agent skill come from this release.
 gh_stack_version := "v0.3.0"
@@ -179,32 +177,80 @@ skills:
     mkdir -p "$HOME/.claude/skills/herdr" "$XDG_CONFIG_HOME/opencode/skills/herdr"
     herdr --skill >"$HOME/.claude/skills/herdr/SKILL.md"
     herdr --skill >"$XDG_CONFIG_HOME/opencode/skills/herdr/SKILL.md"
+    # Operator 3.x installed this one. Operator 4 and later ship no Anthropic skills.
+    bunx skills add -g anthropics/skills --skill frontend-design -a claude-code -a opencode -y
 
-# Operator at the pinned release, with its skills and its Herdr plugin.
-operator:
+# JSR's package has no bin, so the recipes find it under Bun's global install.
+operator_package := BUN_INSTALL / "install/global/node_modules/@fveracoechea/operator"
+
+# Operator at the pinned release: the CLI, its skills, its OpenCode plugin, and its Herdr plugin.
+operator: && opencode-plugin
     #!/usr/bin/env bash
     set -euo pipefail
     # .config/.bunfig.toml maps the @jsr scope to the JSR registry.
     bun add -g --exact "@fveracoechea/operator@npm:@jsr/fveracoechea__operator@{{ operator_version }}"
-    cli="$(bun pm ls -g | head -n 1 | sed 's/ node_modules (.*//')/node_modules/@fveracoechea/operator/cli.js"
-    # Every Operator command refuses until a project is registered. This checkout is the first one.
-    bun "$cli" project register --json >/dev/null
-    bun "$cli" install launcher --json >/dev/null
-    operator="$(bun pm bin -g)/operator"
-    # This also installs the upstream skills that operator ready requires.
-    "$operator" install --opencode --claude --json >/dev/null
-    "$operator" herdr install --json >/dev/null
-    plan="$("$operator" config plan --set superAgent.host=opencode --json)"
-    if [[ "$(jq -r .data.changed <<<"$plan")" == true ]]; then
-      "$operator" config apply --set superAgent.host=opencode --plan "$(jq -r .data.planId <<<"$plan")" --json >/dev/null
-    fi
+    package="{{ operator_package }}"
+    [[ -f $package/src/bin.ts ]] || { echo "error: no Operator package at $package" >&2; exit 1; }
+    bin="$BUN_INSTALL/bin"
+    mkdir -p "$bin"
+    tmp="$(mktemp "$bin/operator.XXXXXX")"
+    trap 'rm -f "$tmp"' EXIT
+    printf '#!/bin/sh\nexec bun "%s/src/bin.ts" "$@"\n' "$package" >"$tmp"
+    chmod 755 "$tmp"
+    mv -f "$tmp" "$bin/operator"
+    # Each skill is a link into the installed release, so an upgrade moves every skill with the CLI.
+    # A copy of the same name would shadow the release, so the recipe refuses it instead of deleting it.
+    status=0
+    for dir in "$HOME/.claude/skills" "$XDG_CONFIG_HOME/opencode/skills"; do
+      mkdir -p "$dir"
+      # A skill that a later release drops leaves a dangling link.
+      for link in "$dir"/*; do
+        if [[ -L $link && $(readlink "$link") == "$package/skills/"* && ! -e $link ]]; then
+          rm "$link"
+        fi
+      done
+      for skill in "$package"/skills/tooling/*/ "$package"/skills/frontend/*/ "$package"/skills/vendor/*/*/; do
+        skill="${skill%/}"
+        target="$dir/$(basename "$skill")"
+        if [[ -e $target && ! -L $target ]]; then
+          echo "error: $target is a copy that shadows Operator's skill. Move it away and run just operator again." >&2
+          status=1
+          continue
+        fi
+        ln -sfn "$skill" "$target"
+      done
+    done
+    for skill in "$package"/skills/tooling/*/ "$package"/skills/frontend/*/ "$package"/skills/vendor/*/*/; do
+      copy="$HOME/.agents/skills/$(basename "$skill")"
+      if [[ -e $copy || -L $copy ]]; then
+        echo "error: $copy shadows Operator's skill in OpenCode. Move it away and run just operator again." >&2
+        status=1
+      fi
+    done
+    # Linking again from the same release folder is safe. A link from another folder fails until
+    # someone replaces it with operator herdr link --replace.
+    "$bin/operator" herdr link >/dev/null
+    exit "$status"
 
-# Global instructions from the release, plus independently pinned OpenCode modes.
+# OpenCode loads every file in its plugin folder. This one loads the installed release.
+opencode-plugin:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    server="{{ operator_package }}/src/opencode-server.ts"
+    [[ -f $server ]] || { echo "error: no Operator OpenCode plugin at $server. Run just operator." >&2; exit 1; }
+    file="$XDG_CONFIG_HOME/opencode/plugins/operator.ts"
+    mkdir -p "$(dirname "$file")"
+    tmp="$(mktemp "$file.XXXXXX")"
+    trap 'rm -f "$tmp"' EXIT
+    printf "export {default} from '%s'\n" "$server" >"$tmp"
+    chmod 644 "$tmp"
+    mv -f "$tmp" "$file"
+
+# Global instructions from the pinned release tag.
 agents:
     #!/usr/bin/env bash
     set -euo pipefail
-    commit="$(curl -fsSL "{{ operator_release }}/release.json" | jq -er .commit)"
-    agents="$(curl -fsSL "https://raw.githubusercontent.com/fveracoechea/operator/$commit/agents/AGENTS.md")"
+    agents="$(curl -fsSL "{{ operator_source }}/agents/AGENTS.md")"
     # OpenCode and Claude Code read the same instructions.
     for file in "$XDG_CONFIG_HOME/opencode/AGENTS.md" "$HOME/.claude/CLAUDE.md"; do
       mkdir -p "$(dirname "$file")"
@@ -212,22 +258,6 @@ agents:
       printf '%s\n' "$agents" >"$tmp"
       chmod 644 "$tmp"
       # mv replaces an old link. A write through the link would change its target.
-      mv -f "$tmp" "$file"
-    done
-    just opencode-agents
-
-# Operator owns the shared mode prompts and permissions. Stow owns only model overrides.
-opencode-agents:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    directory="$XDG_CONFIG_HOME/opencode/agents"
-    mkdir -p "$directory"
-    for name in super worker; do
-      file="$directory/$name.md"
-      tmp="$(mktemp "$file.XXXXXX")"
-      trap 'rm -f "$tmp"' EXIT
-      curl -fsSL "https://raw.githubusercontent.com/fveracoechea/operator/{{ operator_agents_revision }}/agents/opencode/$name.md" >"$tmp"
-      chmod 644 "$tmp"
       mv -f "$tmp" "$file"
     done
 
@@ -320,8 +350,7 @@ check-agents:
       echo "$copies" >&2
       status=1
     fi
-    commit="$(curl -fsSL "{{ operator_release }}/release.json" | jq -er .commit)"
-    agents="$(curl -fsSL "https://raw.githubusercontent.com/fveracoechea/operator/$commit/agents/AGENTS.md")"
+    agents="$(curl -fsSL "{{ operator_source }}/agents/AGENTS.md")"
     named="$(grep -o 'the `[a-z-]*` skill' <<<"$agents" | cut -d'`' -f2)"
     if [[ -z $named ]]; then
       echo "error: the pinned AGENTS.md names no skill. Update this check." >&2
@@ -329,7 +358,11 @@ check-agents:
     fi
     # just skills names each skill with --skill or writes it to skills/<name>/SKILL.md.
     # just operator installs each skill in the release.
-    release="$(curl -fsSL "{{ operator_release }}_meta.json" | jq -r '.manifest | keys[]' | sed -nE 's#^/skills/([^/]+)/SKILL\.md$#\1#p')"
+    release="$(curl -fsSL "{{ operator_release }}_meta.json" | jq -r '.manifest | keys[]' | sed -nE 's#^/skills/(tooling|frontend)/([^/]+)/SKILL\.md$#\2#p; s#^/skills/vendor/[^/]+/([^/]+)/SKILL\.md$#\1#p')"
+    if [[ -z $release ]]; then
+      echo "error: the pinned release lists no skills. Update this check for its layout." >&2
+      status=1
+    fi
     recipe="$(just --show skills | grep -oE -- '--skill [a-z-]+|/skills/[a-z-]+/SKILL\.md' | sed -E 's#^--skill ##; s#^/skills/##; s#/SKILL\.md$##')"
     installed=" $recipe $release "
     installed="$(tr '\n' ' ' <<<"$installed")"
@@ -377,10 +410,11 @@ check-opencode:
     home="$(mktemp -d)"
     trap 'rm -rf "$home"' EXIT
     stow --target="$home" .
-    isolated=(env -i PATH="$PATH" HOME="$home" XDG_CONFIG_HOME="$home/.config"
+    # BUN_INSTALL keeps the real global packages, so the plugin loads the installed Operator.
+    isolated=(env -i PATH="$PATH" HOME="$home" BUN_INSTALL="$BUN_INSTALL" XDG_CONFIG_HOME="$home/.config"
       XDG_STATE_HOME="$home/.local/state" XDG_DATA_HOME="$home/.local/share" XDG_CACHE_HOME="$home/.cache")
-    "${isolated[@]}" just opencode-agents
-    "${isolated[@]}" just opencode-agents
+    "${isolated[@]}" just opencode-plugin
+    "${isolated[@]}" just opencode-plugin
     cli="$home/.config/opencode/cli.json"
     before="$(shasum .config/opencode/cli.json)"
     # Twice, because setup must converge when it runs again.
@@ -447,8 +481,7 @@ check-opencode:
       [.[] | select(.type == "document") | .info][0]
       | .model == {providerID: "claude-agent", model: "opus"}
         and .agents.build.model == {providerID: "claude-agent", model: "opus", variant: "medium"}
-        and .agents.super == {model: {providerID: "claude-agent", model: "opus", variant: "high"}}
-        and .agents.worker == {model: {providerID: "claude-agent", model: "opus", variant: "high"}}
+        and (.agents | keys) == ["build", "plan"]
         and .agents.plan == {disabled: true}
         and (.lsp | keys) == ["typescript"]
         and (.default_agent // "build") == "build"
@@ -456,7 +489,7 @@ check-opencode:
         and .providers.openai.models["gpt-6.1-sol"].variants[0].id == "high"
         and .providers.openai.settings.compaction == {type: "native"}
         and .compaction == {buffer: "35%", keep: {tokens: 25000}}
-        and .formatter == true
+        and .formatter.oxfmt.command == ["bun", "--bun", "oxfmt", "--no-error-on-unmatched-pattern", "$FILE"]
         and .permissions == [{action: "*", resource: "*", effect: "allow"}]
         and .websearch.provider == "claude-agent"
         and .mcp.servers.browse == {type: "local", command: ["browse", "mcp"]}
@@ -479,31 +512,18 @@ check-opencode:
     fi
     agents="$(cd "$home" && "${isolated[@]}" opencode debug agents --standalone --print-logs 2>"$log")"
     if warnings; then
-      echo "error: OpenCode warned when it loaded the agent modes." >&2
+      echo "error: OpenCode warned when it loaded the agents and the Operator plugin." >&2
       status=1
     fi
-    if ! jq -e '
-      def agent($id): .[] | select(.id == $id);
-      def rule($action; $resource; $effect):
-        any(.permissions[]; .action == $action and .resource == $resource and .effect == $effect);
-      all(.[]; .id != "plan")
-      and (agent("super")
-        | .mode == "primary"
-          and .model == {providerID: "claude-agent", id: "opus", variant: "high"}
-          and (.system | contains("load the `super-agent` skill"))
-          and rule("edit"; "*"; "deny")
-          and rule("edit"; "/tmp/operator-plans/*"; "allow")
-          and rule("edit"; "/tmp/operator-answers/*"; "allow")
-          and rule("question"; "*"; "deny")
-          and rule("subagent"; "*"; "deny")
-          and (rule("subagent"; "explore"; "allow") | not))
-      and (agent("worker")
-        | .mode == "primary"
-          and .model == {providerID: "claude-agent", id: "opus", variant: "high"}
-          and (.system | contains("load the `worker-agent` skill"))
-          and rule("question"; "*"; "deny"))
+    # The plugin registers one agent per file in the release's opencode/agents/.
+    expected="$(cd "{{ operator_package }}/opencode/agents" && ls -- *.md | sed 's/\.md$//' | jq -Rsc 'split("\n") | map(select(. != ""))')"
+    if ! jq -e --argjson expected "$expected" '
+      ($expected | length) > 0
+      and all(.[]; .id != "plan" and .id != "super" and .id != "worker")
+      and ([.[].id] | contains($expected))
+      and all(.[] | select(.id as $id | $expected | index($id)); .mode == "all")
     ' <<<"$agents" >/dev/null; then
-      echo "error: OpenCode did not load the expected mode prompts, models, or permissions." >&2
+      echo "error: OpenCode did not load the Operator plugin agents, or still loads plan, super, or worker. Run just operator." >&2
       status=1
     fi
     exit "$status"

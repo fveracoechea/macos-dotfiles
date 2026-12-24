@@ -6,12 +6,6 @@
     },
     "plan": {
       "disabled": true
-    },
-    "super": {
-      "model": "claude-agent/opus#high"
-    },
-    "worker": {
-      "model": "claude-agent/opus#high"
     }
   },
   "compaction": {
@@ -23,7 +17,31 @@
   "experimental": {
     "todo": true
   },
-  "formatter": true,
+  "formatter": {
+    "oxfmt": {
+      "command": [
+        "bun",
+        "--bun",
+        "oxfmt",
+        "--no-error-on-unmatched-pattern",
+        "$FILE"
+      ],
+      "extensions": [
+        ".ts",
+        ".tsx",
+        ".mts",
+        ".cts",
+        ".js",
+        ".jsx",
+        ".mjs",
+        ".cjs",
+        ".json",
+        ".jsonc",
+        ".css",
+        ".md"
+      ]
+    }
+  },
   "lsp": {
     "typescript": {
       "command": [
