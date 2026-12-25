@@ -8,7 +8,7 @@ export BUN_INSTALL := env("BUN_INSTALL", home_directory() / ".bun")
 
 # Operator ships the CLI, the skills, the OpenCode plugin, and the global agent instructions.
 # Upgrade this pin on a schedule. Operator tags never move, so the tag pins the instructions too.
-operator_version := "6.0.3"
+operator_version := "6.0.4"
 operator_release := "https://jsr.io/@fveracoechea/operator/" + operator_version
 operator_source := "https://raw.githubusercontent.com/fveracoechea/operator/v" + operator_version
 
@@ -93,7 +93,7 @@ unstow:
 # npm-only tools. Pin exact versions and upgrade them on a schedule.
 # browse is the exception: it updates itself with bun add -g, so a pin would only downgrade it.
 bun-globals:
-    bun add -g graphql-language-service-cli@4.0.1 @stylelint/language-server@1.2.0 oxlint@1.96.0
+    bun add -g graphql-language-service-cli@5.0.0 @stylelint/language-server@1.2.0 oxlint@1.99.0
     command -v browse >/dev/null || bun add -g @opencode/browse
 
 # Setup that reads the stowed config. Each step is safe to run again.
