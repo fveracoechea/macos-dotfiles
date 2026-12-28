@@ -8,7 +8,7 @@ export BUN_INSTALL := env("BUN_INSTALL", home_directory() / ".bun")
 
 # Operator ships the CLI, the skills, the OpenCode plugin, and the global agent instructions.
 # Upgrade this pin on a schedule. Operator tags never move, so the tag pins the instructions too.
-operator_version := "6.0.4"
+operator_version := "7.0.0"
 operator_release := "https://jsr.io/@fveracoechea/operator/" + operator_version
 operator_source := "https://raw.githubusercontent.com/fveracoechea/operator/v" + operator_version
 
