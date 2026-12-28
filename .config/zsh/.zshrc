@@ -85,6 +85,8 @@ alias vi=nvim
 alias vim=nvim
 alias vimdiff='nvim -d'
 
+[[ -s "$BUN_INSTALL/_bun" ]] && source "$BUN_INSTALL/_bun"
+
 # zsh-syntax-highlighting must load last, after every widget exists.
 source "$HOMEBREW_PREFIX/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"
 ZSH_HIGHLIGHT_HIGHLIGHTERS=(main)
