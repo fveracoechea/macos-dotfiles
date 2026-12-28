@@ -22,5 +22,6 @@ jobs:
             vscode-langservers-extracted tailwindcss-language-server prettier black isort \
             imagemagick fd fzf ripgrep gh lazygit bun node lutgen
           just bun-globals
+          just operator
           echo "$HOME/.bun/bin" >> "$GITHUB_PATH"
       - run: just check
