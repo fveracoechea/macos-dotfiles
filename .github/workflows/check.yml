@@ -22,6 +22,7 @@ jobs:
             vscode-langservers-extracted tailwindcss-language-server prettier black isort \
             imagemagick fd fzf ripgrep gh lazygit bun node lutgen
           just bun-globals
+          mkdir -p ~/.config && cp .config/.bunfig.toml ~/.config/
           just operator
           echo "$HOME/.bun/bin" >> "$GITHUB_PATH"
       - run: just check
