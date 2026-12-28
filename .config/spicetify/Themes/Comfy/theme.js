@@ -47,7 +47,7 @@ todo:
 	}
 
 	// Update Colorschemes
-	fetch("https://raw.githubusercontent.com/Comfy-Themes/Spicetify/main/Comfy/color.ini")
+	fetch("https://raw.githubusercontent.com/Comfy-Themes/Spicetify/0fd1d38141791b6cb4f66bc341ac83e7595cc87c/Comfy/color.ini")
 		.then(response => response.text())
 		.then(iniContent => {
 			setConfig("Color-Schemes", parseIni(iniContent), "Successfully updated color schemes");

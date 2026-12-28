@@ -10,7 +10,7 @@ The migration plan and the cutover steps are in [fveracoechea/dotfiles#47](https
 The repo root mirrors `$HOME`, so `stow .` links everything in one command.
 `.stowrc` sets `--target=~` and `--no-folding`.
 With `--no-folding`, stow links files, not directories, so apps that write state into their config directory do not write into the repo.
-`.stow-local-ignore` keeps the repo-only files out of `~`: `AGENTS.md`, `Brewfile`, `justfile`, `macos/`, `themes/`, and `wallpapers/`.
+`.stow-local-ignore` keeps the repo-only files out of `~`: `AGENTS.md`, `Brewfile`, `justfile`, `macos/`, `themes/`, `wallpapers/`, and `.gitattributes`.
 It also ignores `.claude/settings.local.json`, because a Claude Code session in this repo writes local settings there.
 
 ## Neovim
@@ -161,12 +161,12 @@ The link is machine-local state, so switching never changes the repo.
 | Herdr, Yazi, bat, lazygit | They use the terminal's ANSI palette, so they follow Ghostty. |
 
 Restart OpenCode and Neovim after a switch.
-To add a theme, copy `themes/catppuccin`, change each file, add it to `just opencode-themes` and to the Neovim config.
-`just check-theme` switches to every theme in an empty home, fails when a theme folder lacks a file or a link does not resolve, and has Ghostty validate each theme.
+To add a theme, copy `themes/catppuccin` to a folder named after OpenCode's built-in theme, change each file, and add it to the Neovim config.
+`just check-theme` switches to every theme in an empty home, fails when a theme folder lacks a file or a link does not resolve, and has Ghostty validate each theme where Ghostty is installed. CI has no Ghostty.
 
 Spotify uses [Comfy](https://github.com/Comfy-Themes/Spicetify) at `comfy_revision`.
 Upstream `theme.js` and `user.css` load `theme.script.js` and `app.css` from `comfy-themes.github.io` on every start, so `just spotify-theme` vendors those two files in their place.
-Comfy still downloads its `color.ini` color values at startup, and its version analytics stay off unless you turn them on in its settings.
+Comfy downloads its `color.ini` color values at startup, so `just spotify-theme` points that download at `comfy_revision` too. Its version analytics stay off unless you turn them on in its settings.
 `just check-theme` fails when the vendored files differ from `comfy_revision`.
 
 ## Claude Code

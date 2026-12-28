@@ -16,7 +16,7 @@ operator_source := "https://raw.githubusercontent.com/fveracoechea/operator/v" +
 gh_stack_version := "v0.3.0"
 
 # Shared Lua configuration and plugin lockfile, updated together.
-neovim_revision := "79e3c17610433bdc338d3e3776506a7677cc06c3"
+neovim_revision := "a59eccb8dfde383aedf6ba491e63bc3f93cc5112"
 
 # Herdr extensions at the release commits fveracoechea/dotfiles pins.
 # Keep herdr-nvim on the commit of the Lua plugin in the Neovim lockfile.
@@ -28,6 +28,8 @@ comfy_revision := "0fd1d38141791b6cb4f66bc341ac83e7595cc87c"
 theme_state := env("XDG_STATE_HOME", home_directory() / ".local/state") / "theme"
 
 theme_wallpaper := "yellow-mountains.jpg"
+
+ghostty := "/Applications/Ghostty.app/Contents/MacOS/ghostty"
 
 # List the recipes.
 default:
@@ -272,7 +274,7 @@ theme name="": (theme-links name) theme-wallpaper && spotify
     #!/usr/bin/env bash
     set -euo pipefail
     # Ghostty reloads its config on SIGUSR2. Its process name is a truncated path, so pgrep misses it.
-    ps -axo pid=,args= | awk '$2 == "/Applications/Ghostty.app/Contents/MacOS/ghostty" {print $1}' | xargs kill -USR2
+    ps -axo pid=,args= | awk '$2 == "{{ ghostty }}" {print $1}' | xargs kill -USR2
     brew services restart borders >/dev/null
     echo "Restart OpenCode and Neovim to load $(basename "$(readlink "{{ theme_state }}")")."
 
@@ -325,12 +327,16 @@ opencode-themes dir=(justfile_directory() / "themes"):
         | .base.background.base = \"transparent\"
         | .dark.background.base = \"transparent\"
         $2
-      " <<<"$themes" >"$tmp" || { rm -f "$tmp"; return 1; }
+      " <<<"$themes" >"$tmp" || { rm -f "$tmp"; echo "error: OpenCode $tag has no built-in theme named $1." >&2; return 1; }
       chmod 644 "$tmp"
       mv -f "$tmp" "$file"
     }
-    generate catppuccin '| .light.hue.purple["400"] = "#8839ef" | .dark.hue.purple["400"] = "#cba6f7"'
-    generate nord ''
+    for theme in "{{ justfile_directory() }}"/themes/*/; do
+      case "$(basename "$theme")" in
+        catppuccin) generate catppuccin '| .light.hue.purple["400"] = "#8839ef" | .dark.hue.purple["400"] = "#cba6f7"' ;;
+        *) generate "$(basename "$theme")" '' ;;
+      esac
+    done
 
 # Theme Spotify with the active theme's Comfy color scheme. Run it again after each Spotify update.
 spotify:
@@ -345,12 +351,16 @@ spotify-theme dir=(justfile_directory() / ".config/spicetify/Themes/Comfy"):
     #!/usr/bin/env bash
     set -euo pipefail
     source="https://raw.githubusercontent.com/Comfy-Themes/Spicetify/{{ comfy_revision }}"
+    tmp="$(mktemp -d)"
+    trap 'rm -rf "$tmp"' EXIT
+    curl -fsSL "$source/Comfy/color.ini" -o "$tmp/color.ini"
+    curl -fsSL "$source/Comfy/theme.script.js" | sed 's|Comfy-Themes/Spicetify/main/Comfy/color.ini|Comfy-Themes/Spicetify/{{ comfy_revision }}/Comfy/color.ini|' >"$tmp/theme.js"
+    grep -q "Spicetify/{{ comfy_revision }}/Comfy/color.ini" "$tmp/theme.js"
+    curl -fsSL "$source/Comfy/app.css" -o "$tmp/user.css"
+    curl -fsSL "$source/LICENCE" -o "$tmp/LICENCE"
+    chmod 644 "$tmp"/*
     mkdir -p "{{ dir }}"
-    curl -fsSL "$source/Comfy/color.ini" -o "{{ dir }}/color.ini"
-    curl -fsSL "$source/Comfy/theme.script.js" -o "{{ dir }}/theme.js"
-    curl -fsSL "$source/Comfy/app.css" -o "{{ dir }}/user.css"
-    curl -fsSL "$source/LICENCE" -o "{{ dir }}/LICENCE"
-    chmod 644 "{{ dir }}"/*
+    mv -f "$tmp"/* "{{ dir }}/"
 
 # Apply the macOS defaults.
 macos:
@@ -376,7 +386,7 @@ theme-wallpaper:
       fi
       mv "$tmp/{{ theme_wallpaper }}" "$file"
     fi
-    just wallpaper "$file"
+    just --justfile "{{ justfile() }}" wallpaper "$file"
 
 # Run every repo check. CI runs this same recipe.
 check: check-stow check-ssh check-agents check-shell check-theme check-neovim check-opencode
@@ -488,7 +498,7 @@ check-theme:
           status=1
         fi
       done
-      ghostty=/Applications/Ghostty.app/Contents/MacOS/ghostty
+      ghostty="{{ ghostty }}"
       if [[ -x $ghostty ]]; then
         want="$(sed -n 's/^theme = //p' "$theme/ghostty")"
         got="$("${isolated[@]}" "$ghostty" +show-config | sed -n 's/^theme = //p')"
@@ -572,8 +582,8 @@ check-opencode:
       status=1
     fi
     # An unknown theme name falls back to the default theme with no warning.
-    for name in themes/*/; do
-      name="$(basename "$name")"
+    for theme in themes/*/; do
+      name="$(basename "$theme")"
       "${isolated[@]}" just theme-links "$name"
       theme="$home/.config/opencode/themes/$(jq -r .theme.name "$cli").json"
       if ! jq -e '.base.background.base == "transparent"' "$theme" >/dev/null; then
