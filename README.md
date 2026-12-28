@@ -10,7 +10,7 @@ The migration plan and the cutover steps are in [fveracoechea/dotfiles#47](https
 The repo root mirrors `$HOME`, so `stow .` links everything in one command.
 `.stowrc` sets `--target=~` and `--no-folding`.
 With `--no-folding`, stow links files, not directories, so apps that write state into their config directory do not write into the repo.
-`.stow-local-ignore` keeps the repo-only files out of `~`: `AGENTS.md`, `Brewfile`, `justfile`, `macos/`, and `wallpapers/`.
+`.stow-local-ignore` keeps the repo-only files out of `~`: `AGENTS.md`, `Brewfile`, `justfile`, `macos/`, `themes/`, and `wallpapers/`.
 It also ignores `.claude/settings.local.json`, because a Claude Code session in this repo writes local settings there.
 
 ## Neovim
@@ -98,16 +98,15 @@ An object keeps every built-in formatter on and overrides `oxfmt` to run under B
 Herdr also writes its v1 plugin files, because `herdr integration status` reads them.
 OpenCode v2 does not load `tui.jsonc`, and the v1 server plugin does nothing in v2.
 
-The TUI uses `themes/catppuccin-system.json`, OpenCode's built-in Catppuccin theme with two changes.
-`background.base` is `transparent` in the base and dark layers, so the Ghostty background shows through.
-Upstream uses Pink for purple step 400, so the theme uses Mauve there: Latte Mauve in light mode and Mocha Mauve in dark mode.
+`cli.json` selects the `active` theme, a link to `opencode.json` in the active theme (see [Themes](#themes)).
+Each `opencode.json` is OpenCode's built-in theme with `background.base` set to `transparent` in the base and dark layers, so the Ghostty background shows through.
+Upstream Catppuccin uses Pink for purple step 400, so that theme uses Mauve there: Latte Mauve in light mode and Mocha Mauve in dark mode.
 `cli.json` sets the mode to `system`, so OpenCode follows the macOS appearance.
-[fveracoechea/dotfiles](https://github.com/fveracoechea/dotfiles) builds the same theme with Nix.
 
-`just opencode-theme` writes the theme from `themes.json` at the tag of the installed OpenCode.
-`just upgrade` runs it after Homebrew, so commit the theme when an upgrade changes it.
-`just check-opencode` fails when the committed theme differs from the installed release.
-OpenCode falls back to its default theme for an unknown name, so the check also confirms that the selected theme is stowed and transparent.
+`just opencode-themes` writes each theme from `themes.json` at the tag of the installed OpenCode.
+`just upgrade` runs it after Homebrew, so commit the themes when an upgrade changes them.
+`just check-opencode` fails when a committed theme differs from the installed release.
+OpenCode falls back to its default theme for an unknown name, so the check also confirms that `active` resolves to a transparent theme for every theme.
 
 OpenCode reads theme files when it starts.
 Quit OpenCode before you add or rename a theme, because a running TUI writes its fallback theme into `cli.json`.
@@ -142,6 +141,33 @@ The recipe reinstalls an extension only when its commit differs, keeps its enabl
 | `Ctrl+b`, then `t` | Open or jump to the Git view tab |
 
 Run `herdr server reload-config` after you change `config.toml` with a Herdr session open.
+
+## Themes
+
+Catppuccin Mocha and Nord each have a folder in `themes/`, which stays out of Stow.
+`just theme nord` points `~/.local/state/theme` at `themes/nord`, reapplies Spotify, sets the wallpaper, reloads Ghostty, and restarts borders.
+`just theme` with no name reapplies the current theme, and `just setup` starts with Catppuccin.
+The link is machine-local state, so switching never changes the repo.
+
+| App | How it reads the theme |
+| --- | --- |
+| Ghostty | `config-file = ?~/.local/state/theme/ghostty`. Ghostty does not read `XDG_STATE_HOME`. |
+| borders | `bordersrc` sources `borders` from the state link. |
+| OpenCode | `~/.config/opencode/themes/active.json` links to `opencode.json` through the state link. |
+| hunk | `~/.config/hunk/config.toml` links to `hunk.toml` through the state link. |
+| Spotify | `just spotify` applies the Comfy color scheme named in `spicetify`. |
+| Neovim | The shared config reads the name of the folder that `$XDG_STATE_HOME/theme` points to, and falls back to Catppuccin. |
+| Wallpaper | `just theme-wallpaper` recolors `wallpapers/yellow-mountains.jpg` with the [lutgen](https://github.com/ozwaldorf/lutgen-rs) palette named in `lutgen`, once per palette, into `~/.cache/wallpapers`. |
+| Herdr, Yazi, bat, lazygit | They use the terminal's ANSI palette, so they follow Ghostty. |
+
+Restart OpenCode and Neovim after a switch.
+To add a theme, copy `themes/catppuccin`, change each file, add it to `just opencode-themes` and to the Neovim config.
+`just check-theme` switches to every theme in an empty home, fails when a theme folder lacks a file or a link does not resolve, and has Ghostty validate each theme.
+
+Spotify uses [Comfy](https://github.com/Comfy-Themes/Spicetify) at `comfy_revision`.
+Upstream `theme.js` and `user.css` load `theme.script.js` and `app.css` from `comfy-themes.github.io` on every start, so `just spotify-theme` vendors those two files in their place.
+Comfy still downloads its `color.ini` color values at startup, and its version analytics stay off unless you turn them on in its settings.
+`just check-theme` fails when the vendored files differ from `comfy_revision`.
 
 ## Claude Code
 
@@ -201,7 +227,8 @@ Each setup step is safe to run again.
 
 | Recipe | What it does |
 | --- | --- |
-| `just upgrade` | Upgrades the Brewfile packages, restarts an outdated AeroSpace, then installs the latest hunk, herdr, gh-stack, and frontend-design skills, and regenerates the OpenCode theme. |
+| `just upgrade` | Upgrades the Brewfile packages, restarts an outdated AeroSpace, then installs the latest hunk, herdr, gh-stack, and frontend-design skills, and regenerates the OpenCode themes. |
+| `just theme [name]` | Switches every themed app to a folder in `themes/`, or reapplies the current theme. |
 | `just aerospace-restart` | Restarts AeroSpace when its server is older than its CLI. |
 | `just restow` | Links new files and removes stale links. |
 | `just unstow` | Removes every link. |
@@ -209,13 +236,15 @@ Each setup step is safe to run again.
 | `just operator` | Installs the pinned Operator release, links its skills, and installs its OpenCode and Herdr plugins. |
 | `just opencode-plugin` | Writes the OpenCode plugin file that loads the installed Operator. |
 | `just agents` | Writes the global agent instructions from the pinned Operator release. |
-| `just opencode-theme` | Writes the OpenCode Catppuccin theme from the installed release. |
+| `just opencode-themes` | Writes the OpenCode themes from the installed release. |
 | `just neovim` | Installs the pinned shared Neovim configuration without Nix. |
 | `just herdr-plugins` | Installs the pinned herdr-nvim and herdr-gitview extensions. |
 | `just check-neovim` | Checks the real Neovim installation in an isolated home. |
 | `just claude-mcp` | Adds missing user-wide Datadog, PostHog, and browse MCP servers to Claude Code. |
-| `just spotify` | Applies the spicetify theme. Run it again after each Spotify update. |
-| `just wallpaper <file>` | Sets the desktop picture to a file in `wallpapers/`. |
+| `just spotify` | Applies Comfy with the active theme's color scheme. Run it again after each Spotify update. |
+| `just spotify-theme` | Vendors Comfy at `comfy_revision`. |
+| `just wallpaper <file>` | Sets the desktop picture to a file in `wallpapers/`, or to a path. |
+| `just theme-wallpaper` | Recolors `theme_wallpaper` with the active theme's palette and sets it. |
 | `just check` | Runs the repo checks. CI runs this same recipe. |
 
 `brew bundle cleanup` runs by hand, not on every install.

@@ -1,0 +1,6 @@
+hunk_headers = false
+line_numbers = true
+mode = "unified"
+theme = "nord"
+transparent_background = true
+wrap_lines = false

@@ -1,4 +1,4 @@
-theme = Catppuccin Mocha
+config-file = ?~/.local/state/theme/ghostty
 shell-integration = zsh
 
 background-opacity = 0.8

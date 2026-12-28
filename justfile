@@ -16,12 +16,18 @@ operator_source := "https://raw.githubusercontent.com/fveracoechea/operator/v" +
 gh_stack_version := "v0.3.0"
 
 # Shared Lua configuration and plugin lockfile, updated together.
-neovim_revision := "0106fe149a2fb24b4a97eed9f0210c17c99f2869"
+neovim_revision := "79e3c17610433bdc338d3e3776506a7677cc06c3"
 
 # Herdr extensions at the release commits fveracoechea/dotfiles pins.
 # Keep herdr-nvim on the commit of the Lua plugin in the Neovim lockfile.
 herdr_nvim_revision := "88a68c77fe82476bdfcba39d36c3fa37109f35a8"
 herdr_gitview_revision := "f69e71bbbb53237c27d8282c1d4a95d11380daf1"
+
+comfy_revision := "0fd1d38141791b6cb4f66bc341ac83e7595cc87c"
+
+theme_state := env("XDG_STATE_HOME", home_directory() / ".local/state") / "theme"
+
+theme_wallpaper := "yellow-mountains.jpg"
 
 # List the recipes.
 default:
@@ -35,8 +41,8 @@ brew:
 
 # Upgrade every Brewfile package. Casks that update themselves are skipped.
 # Then restart an outdated AeroSpace, and reinstall the skills, so the herdr skill matches the new herdr.
-# Regenerate the OpenCode theme from the new release. Commit the theme if it changes.
-upgrade: && aerospace-restart skills opencode-theme
+# Regenerate the OpenCode themes from the new release. Commit the themes if they change.
+upgrade: && aerospace-restart skills opencode-themes
     brew update
     brew bundle --file=Brewfile
     brew cleanup
@@ -97,7 +103,7 @@ bun-globals:
     command -v browse >/dev/null || bun add -g @opencode/browse
 
 # Setup that reads the stowed config. Each step is safe to run again.
-setup: gh-stack skills operator agents claude-mcp neovim herdr-plugins
+setup: gh-stack skills operator agents claude-mcp neovim herdr-plugins theme-links
     # The Ghostty syntax ships inside Ghostty.app. Stow refuses absolute links.
     ln -sf /Applications/Ghostty.app/Contents/Resources/bat/syntaxes/ghostty.sublime-syntax ~/.config/bat/syntaxes/
     bat cache --build
@@ -261,10 +267,46 @@ agents:
       mv -f "$tmp" "$file"
     done
 
-# OpenCode's built-in Catppuccin theme from the installed release, with a
-# transparent background so the terminal shows through. Catppuccin Pink is purple
-# step 400 upstream, so Mauve replaces it in each flavor.
-opencode-theme file=(justfile_directory() / ".config/opencode/themes/catppuccin-system.json"):
+# Switch every themed app to a folder in themes/, or reapply the current theme.
+theme name="": (theme-links name) theme-wallpaper && spotify
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # Ghostty reloads its config on SIGUSR2. Its process name is a truncated path, so pgrep misses it.
+    ps -axo pid=,args= | awk '$2 == "/Applications/Ghostty.app/Contents/MacOS/ghostty" {print $1}' | xargs kill -USR2
+    brew services restart borders >/dev/null
+    echo "Restart OpenCode and Neovim to load $(basename "$(readlink "{{ theme_state }}")")."
+
+# Point the theme state link at a folder in themes/, or keep the current one.
+theme-links name="":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    state="{{ theme_state }}"
+    themes="{{ justfile_directory() }}/themes"
+    name="{{ name }}"
+    if [[ -z $name ]]; then
+      name="$(basename "$(readlink "$state" || echo catppuccin)")"
+    fi
+    if [[ ! $name =~ ^[a-z0-9-]+$ || ! -d $themes/$name ]]; then
+      echo "error: no theme named '$name'. Pick one of: $(ls "$themes" | xargs)" >&2
+      exit 1
+    fi
+    if [[ $state != "$HOME/.local/state/theme" ]]; then
+      echo "error: Ghostty reads ~/.local/state/theme, so XDG_STATE_HOME must be ~/.local/state." >&2
+      exit 1
+    fi
+    if [[ -e $state && ! -L $state ]]; then
+      echo "error: $state is not a link. Move it away and run just theme again." >&2
+      exit 1
+    fi
+    mkdir -p "$(dirname "$state")" "$XDG_CONFIG_HOME/opencode/themes" "$XDG_CONFIG_HOME/hunk"
+    ln -sfn "$state/opencode.json" "$XDG_CONFIG_HOME/opencode/themes/active.json"
+    ln -sfn "$state/hunk.toml" "$XDG_CONFIG_HOME/hunk/config.toml"
+    ln -sfn "$themes/$name" "$state"
+
+# OpenCode's built-in themes from the installed release, with a transparent
+# background so the terminal shows through. Catppuccin Pink is purple step 400
+# upstream, so Mauve replaces it in each flavor.
+opencode-themes dir=(justfile_directory() / "themes"):
     #!/usr/bin/env bash
     set -euo pipefail
     version="$(opencode --version)"
@@ -274,23 +316,41 @@ opencode-theme file=(justfile_directory() / ".config/opencode/themes/catppuccin-
       exit 1
     fi
     themes="$(curl -fsSL "https://raw.githubusercontent.com/anomalyco/opencode/$tag/packages/cli-rs/crates/ui/src/theme/generated/themes.json")"
-    mkdir -p "$(dirname "{{ file }}")"
-    tmp="$(mktemp "{{ file }}.XXXXXX")"
-    trap 'rm -f "$tmp"' EXIT
-    jq -e '
-      .themes[] | select(.name == "catppuccin") | .document
-      | .base.background.base = "transparent"
-      | .dark.background.base = "transparent"
-      | .light.hue.purple["400"] = "#8839ef"
-      | .dark.hue.purple["400"] = "#cba6f7"
-    ' <<<"$themes" >"$tmp"
-    chmod 644 "$tmp"
-    mv -f "$tmp" "{{ file }}"
+    generate() {
+      local file="{{ dir }}/$1/opencode.json" tmp
+      mkdir -p "$(dirname "$file")"
+      tmp="$(mktemp "$file.XXXXXX")"
+      jq -e --arg name "$1" "
+        .themes[] | select(.name == \$name) | .document
+        | .base.background.base = \"transparent\"
+        | .dark.background.base = \"transparent\"
+        $2
+      " <<<"$themes" >"$tmp" || { rm -f "$tmp"; return 1; }
+      chmod 644 "$tmp"
+      mv -f "$tmp" "$file"
+    }
+    generate catppuccin '| .light.hue.purple["400"] = "#8839ef" | .dark.hue.purple["400"] = "#cba6f7"'
+    generate nord ''
 
-# Theme Spotify. Run it again after each Spotify update.
+# Theme Spotify with the active theme's Comfy color scheme. Run it again after each Spotify update.
 spotify:
-    spicetify config current_theme catppuccin color_scheme mocha inject_css 1 inject_theme_js 1 replace_colors 1 overwrite_assets 1
-    spicetify backup apply
+    spicetify config current_theme Comfy color_scheme "$(cat "{{ theme_state }}/spicetify")" inject_css 1 inject_theme_js 1 replace_colors 1 overwrite_assets 1
+    @# A backup exists after the first apply, and backup refuses to replace it. After a Spotify update, apply fails until backup runs.
+    spicetify apply || spicetify backup apply
+
+# Vendor Comfy at comfy_revision. Its theme.js and user.css only load
+# theme.script.js and app.css from comfy-themes.github.io, so the vendored
+# files are those two, and Spotify loads no code from the network.
+spotify-theme dir=(justfile_directory() / ".config/spicetify/Themes/Comfy"):
+    #!/usr/bin/env bash
+    set -euo pipefail
+    source="https://raw.githubusercontent.com/Comfy-Themes/Spicetify/{{ comfy_revision }}"
+    mkdir -p "{{ dir }}"
+    curl -fsSL "$source/Comfy/color.ini" -o "{{ dir }}/color.ini"
+    curl -fsSL "$source/Comfy/theme.script.js" -o "{{ dir }}/theme.js"
+    curl -fsSL "$source/Comfy/app.css" -o "{{ dir }}/user.css"
+    curl -fsSL "$source/LICENCE" -o "{{ dir }}/LICENCE"
+    chmod 644 "{{ dir }}"/*
 
 # Apply the macOS defaults.
 macos:
@@ -298,10 +358,28 @@ macos:
 
 # Set the desktop picture to a file in wallpapers/.
 wallpaper file:
-    osascript -e 'tell application "System Events" to tell every desktop to set picture to POSIX file "{{ justfile_directory() }}/wallpapers/{{ file }}"'
+    osascript -e 'tell application "System Events" to tell every desktop to set picture to POSIX file "{{ if file =~ '/' { file } else { justfile_directory() / "wallpapers" / file } }}"'
+
+# Recolor theme_wallpaper with the active theme's lutgen palette, once per palette, and set it.
+theme-wallpaper:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    palette="$(cat "{{ theme_state }}/lutgen")"
+    file="${XDG_CACHE_HOME:-$HOME/.cache}/wallpapers/$palette-{{ theme_wallpaper }}"
+    if [[ ! -f $file ]]; then
+      mkdir -p "$(dirname "$file")"
+      tmp="$(mktemp -d)"
+      trap 'rm -rf "$tmp"' EXIT
+      if ! log="$(lutgen apply -p "$palette" "{{ justfile_directory() }}/wallpapers/{{ theme_wallpaper }}" -o "$tmp/{{ theme_wallpaper }}" 2>&1)"; then
+        printf '%s\n' "$log" >&2
+        exit 1
+      fi
+      mv "$tmp/{{ theme_wallpaper }}" "$file"
+    fi
+    just wallpaper "$file"
 
 # Run every repo check. CI runs this same recipe.
-check: check-stow check-ssh check-agents check-shell check-neovim check-opencode
+check: check-stow check-ssh check-agents check-shell check-theme check-neovim check-opencode
 
 # Stow into an empty home. This catches conflicts, and repo-only files
 # that .stow-local-ignore misses.
@@ -375,7 +453,65 @@ check-agents:
     exit "$status"
 
 check-shell:
-    shellcheck macos/*.sh .config/borders/bordersrc
+    shellcheck --external-sources macos/*.sh .config/borders/bordersrc themes/*/borders
+
+# Switch to every theme in an empty home and check its files and links.
+check-theme:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    home="$(mktemp -d)"
+    trap 'rm -rf "$home"' EXIT
+    stow --target="$home" .
+    isolated=(env -i PATH="$PATH" HOME="$home" XDG_CONFIG_HOME="$home/.config" XDG_STATE_HOME="$home/.local/state")
+    status=0
+    expected="$(ls themes/catppuccin)"
+    for theme in themes/*/; do
+      name="$(basename "$theme")"
+      if [[ "$(ls "$theme")" != "$expected" ]]; then
+        echo "error: themes/$name must have the same files as themes/catppuccin:" >&2
+        diff <(echo "$expected") <(ls "$theme") >&2 || true
+        status=1
+      fi
+      if ! lutgen palette "$(cat "$theme/lutgen")" >/dev/null 2>&1; then
+        echo "error: themes/$name/lutgen does not name a lutgen palette." >&2
+        status=1
+      fi
+      "${isolated[@]}" just theme-links "$name"
+      "${isolated[@]}" just theme-links
+      if [[ "$(readlink "$home/.local/state/theme")" != "$PWD/themes/$name" ]]; then
+        echo "error: just theme-links did not select $name." >&2
+        status=1
+      fi
+      for link in .config/opencode/themes/active.json .config/hunk/config.toml; do
+        if ! cmp -s "$home/$link" "$theme/$(basename "$(readlink "$home/$link")")"; then
+          echo "error: ~/$link does not resolve to the $name theme." >&2
+          status=1
+        fi
+      done
+      ghostty=/Applications/Ghostty.app/Contents/MacOS/ghostty
+      if [[ -x $ghostty ]]; then
+        want="$(sed -n 's/^theme = //p' "$theme/ghostty")"
+        got="$("${isolated[@]}" "$ghostty" +show-config | sed -n 's/^theme = //p')"
+        if [[ $got != "$want" ]] || ! "${isolated[@]}" "$ghostty" +validate-config >&2; then
+          echo "error: Ghostty did not load theme '$want' for $name. It loaded '$got'." >&2
+          status=1
+        fi
+      fi
+    done
+    if "${isolated[@]}" just theme-links ../themes 2>/dev/null; then
+      echo "error: just theme-links accepted a name outside themes/." >&2
+      status=1
+    fi
+    if "${isolated[@]}" XDG_STATE_HOME="$home/elsewhere" just theme-links 2>/dev/null; then
+      echo "error: just theme-links accepted a state folder that Ghostty does not read." >&2
+      status=1
+    fi
+    just spotify-theme "$home/comfy"
+    if ! diff -r .config/spicetify/Themes/Comfy "$home/comfy" >/dev/null; then
+      echo "error: .config/spicetify/Themes/Comfy does not match comfy_revision. Run just spotify-theme and commit it." >&2
+      status=1
+    fi
+    exit "$status"
 
 # Exercise the actual consumer recipe and shared assertions in an empty home.
 check-neovim:
@@ -391,6 +527,7 @@ check-neovim:
     source="$home/.local/share/neovim-config"
     "${isolated[@]}" just --justfile "$source/justfile" check
     "${isolated[@]}" bash "$source/tests/start.sh"
+    "${isolated[@]}" bash "$source/tests/themes.sh"
 
 # OpenCode drops a setting it does not know with no warning, so the schemas
 # catch typos. Then the installed OpenCode and herdr run against the stowed
@@ -435,18 +572,23 @@ check-opencode:
       status=1
     fi
     # An unknown theme name falls back to the default theme with no warning.
-    theme="$home/.config/opencode/themes/$(jq -r .theme.name "$cli").json"
-    if ! jq -e '.base.background.base == "transparent"' "$theme" >/dev/null; then
-      echo "error: cli.json must select a stowed theme with a transparent background." >&2
-      status=1
-    fi
-    # The stowed theme must match the installed release, or the colors drift after an upgrade.
-    generated="$home/catppuccin-system.json"
-    just opencode-theme "$generated"
-    if ! diff -u .config/opencode/themes/catppuccin-system.json "$generated" >&2; then
-      echo "error: the OpenCode theme does not match $version. Run just opencode-theme and commit it." >&2
-      status=1
-    fi
+    for name in themes/*/; do
+      name="$(basename "$name")"
+      "${isolated[@]}" just theme-links "$name"
+      theme="$home/.config/opencode/themes/$(jq -r .theme.name "$cli").json"
+      if ! jq -e '.base.background.base == "transparent"' "$theme" >/dev/null; then
+        echo "error: cli.json must select the $name theme with a transparent background." >&2
+        status=1
+      fi
+    done
+    generated="$home/themes"
+    just opencode-themes "$generated"
+    for theme in themes/*/; do
+      if ! diff -u "$theme/opencode.json" "$generated/$(basename "$theme")/opencode.json" >&2; then
+        echo "error: the OpenCode themes do not match $version. Run just opencode-themes and commit them." >&2
+        status=1
+      fi
+    done
     log="$home/opencode.log"
     # The empty home has no MCP OAuth tokens. On a fast network the servers answer
     # 401 before OpenCode exits, so only those warnings are expected.

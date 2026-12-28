@@ -20,7 +20,7 @@ jobs:
           brew install just stow shellcheck stylua luacheck jq check-jsonschema opencode herdr \
             neovim tree-sitter-cli lua-language-server oxfmt stylelint typescript \
             vscode-langservers-extracted tailwindcss-language-server prettier black isort \
-            imagemagick fd fzf ripgrep gh lazygit bun node
+            imagemagick fd fzf ripgrep gh lazygit bun node lutgen
           just bun-globals
           echo "$HOME/.bun/bin" >> "$GITHUB_PATH"
       - run: just check

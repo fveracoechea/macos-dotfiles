@@ -34,7 +34,7 @@ type = "plugin_action"
 
 [theme]
 auto_switch = false
-name = "catppuccin"
+name = "terminal"
 
 [ui]
 agent_panel_sort = "spaces"
