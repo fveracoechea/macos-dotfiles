@@ -34,6 +34,7 @@ todo:
 	// Initialize Config
 	let config = JSON.parse(localStorage.getItem("comfy:config") || "{}");
 	let configScheme = Spicetify.Config?.color_scheme || "Comfy";
+	delete config["Color-Scheme"];
 	let preloadedScheme = false;
 	let startup = true;
 	let preloadContainer = document.createElement("div");

@@ -167,6 +167,7 @@ To add a theme, copy `themes/catppuccin` to a folder named after OpenCode's buil
 Spotify uses [Comfy](https://github.com/Comfy-Themes/Spicetify) at `comfy_revision`.
 Upstream `theme.js` and `user.css` load `theme.script.js` and `app.css` from `comfy-themes.github.io` on every start, so `just spotify-theme` vendors those two files in their place.
 Comfy downloads its `color.ini` color values at startup, so `just spotify-theme` points that download at `comfy_revision` too. Its version analytics stay off unless you turn them on in its settings.
+Comfy saves the color scheme you pick in its settings and applies it over spicetify's, so the vendored script forgets that choice on every start, and `just theme` decides.
 `just check-theme` fails when the vendored files differ from `comfy_revision`.
 
 ## Claude Code

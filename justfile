@@ -354,8 +354,12 @@ spotify-theme dir=(justfile_directory() / ".config/spicetify/Themes/Comfy"):
     tmp="$(mktemp -d)"
     trap 'rm -rf "$tmp"' EXIT
     curl -fsSL "$source/Comfy/color.ini" -o "$tmp/color.ini"
-    curl -fsSL "$source/Comfy/theme.script.js" | sed 's|Comfy-Themes/Spicetify/main/Comfy/color.ini|Comfy-Themes/Spicetify/{{ comfy_revision }}/Comfy/color.ini|' >"$tmp/theme.js"
+    # Comfy saves its own Color-Scheme and applies it over spicetify's color_scheme, so the script forgets it and `just theme` decides.
+    curl -fsSL "$source/Comfy/theme.script.js" \
+      | sed 's|Comfy-Themes/Spicetify/main/Comfy/color.ini|Comfy-Themes/Spicetify/{{ comfy_revision }}/Comfy/color.ini|' \
+      | perl -pe 's#^(\tlet configScheme = Spicetify\.Config\?\.color_scheme \|\| "Comfy";)$#$1\n\tdelete config["Color-Scheme"];#' >"$tmp/theme.js"
     grep -q "Spicetify/{{ comfy_revision }}/Comfy/color.ini" "$tmp/theme.js"
+    grep -q '^	delete config\["Color-Scheme"\];$' "$tmp/theme.js"
     curl -fsSL "$source/Comfy/app.css" -o "$tmp/user.css"
     curl -fsSL "$source/LICENCE" -o "$tmp/LICENCE"
     chmod 644 "$tmp"/*
