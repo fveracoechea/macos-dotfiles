@@ -27,10 +27,10 @@ key = "prefix+m"
 type = "plugin_action"
 
 [[keys.command]]
-command = "chmarax.gitview.toggle-tab"
-description = "Git view tab"
+command = "hunk diff --watch"
+description = "Review changes in Hunk"
 key = "prefix+t"
-type = "plugin_action"
+type = "pane"
 
 [theme]
 auto_switch = false
