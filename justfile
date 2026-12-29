@@ -16,7 +16,7 @@ operator_source := "https://raw.githubusercontent.com/fveracoechea/operator/v" +
 gh_stack_version := "v0.3.0"
 
 # Shared Lua configuration and plugin lockfile, updated together.
-neovim_revision := "a59eccb8dfde383aedf6ba491e63bc3f93cc5112"
+neovim_revision := "468b830e24eca5a0b305a2575d9b8377ea1a5e19"
 
 # Herdr extensions at the release commits fveracoechea/dotfiles pins.
 # Keep herdr-nvim on the commit of the Lua plugin in the Neovim lockfile.
