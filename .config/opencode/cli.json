@@ -10,7 +10,7 @@
   ],
   "session": {
     "scrollbar": true,
-    "sidebar": "hide",
+    "sidebar": "auto",
     "thinking": "hide",
     "markdown": "rendered"
   },
